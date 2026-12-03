@@ -260,10 +260,10 @@ export const btn = {
 };
 
 export const inputClass =
-  "h-9 w-full rounded-lg border border-line-strong bg-[#101210] px-3 text-[13px] text-foreground placeholder:text-muted-2 outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15 disabled:opacity-60";
+  "h-9 w-full rounded-lg border border-border bg-[var(--surface)] px-3 text-[13px] text-foreground placeholder:text-muted-2 outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15 disabled:opacity-60";
 
 export const selectClass =
-  "h-9 w-full appearance-none rounded-lg border border-line-strong bg-[#101210] px-3 text-[13px] text-foreground outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15";
+  "h-9 w-full appearance-none rounded-lg border border-border bg-[var(--surface)] px-3 text-[13px] text-foreground outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15";
 
 export function Field({
   label,

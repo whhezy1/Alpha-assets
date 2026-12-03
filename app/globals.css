@@ -1,19 +1,21 @@
 @import "tailwindcss";
 
+/* Ash Grey & Forest Green theme */
 :root {
-  --background: #F0F4F7;
-  --surface: #E8ECF0;
-  --surface-raised: #E0E4E8;
-  --surface-2: #D8DBDF;
-  --border: #A0A8B0;
-  --border-strong: #8E96A0;
-  --foreground: #2D3238;
-  --muted: #88929D;
-  --muted-2: #6E7681;
-  --brand: #71BF4F;
-  --brand-soft: rgba(113, 191, 79, 0.14);
-  --accent: #00E676;
-  --accent-soft: rgba(0, 230, 118, 0.13);
+  --background: #F4F5F6;
+  --surface: #F8F9FA;
+  --surface-raised: #EBEEF1;
+  --surface-2: #E2E6EA;
+  --border: #CBD2D9;
+  --border-strong: #98A2B3;
+  --foreground: #111413;
+  --muted: #4B5563;
+  --muted-2: #6B7280;
+  --brand: #15803D;
+  --brand-soft: rgba(21, 128, 61, 0.14);
+  --accent: #15803D;
+  --accent-soft: rgba(21, 128, 61, 0.12);
+  --accent-hover: #116330;
   --danger: #FF5C5C;
   --danger-soft: rgba(255, 92, 92, 0.12);
   --warning: #FFB020;
@@ -34,6 +36,7 @@
   --color-muted-2: var(--muted-2);
   --color-brand: var(--brand);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -58,6 +61,29 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Subtle architectural grid in top-left */
+body {
+  position: relative;
+}
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(21, 128, 61, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 128, 61, 0.04) 1px, transparent 1px);
+  background-size: 60px 60px;
+  z-index: 0;
+}
+
+body {
+  position: relative;
+}
+
 ::selection {
   background: rgba(0, 230, 118, 0.28);
   color: #ffffff;
@@ -71,12 +97,12 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C0C8D1;
+  background: #F0F5F6;
   border-radius: 999px;
   border: 2px solid var(--background);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B0B8C5;
+  background: #E5EAF1;
 }
 
 :focus-visible {
@@ -88,6 +114,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 
 .panel-flat {
@@ -147,6 +174,40 @@ body {
 
 .pulse-dot {
   animation: pulse-dot 2.4s ease-in-out infinite;
+}
+
+@keyframes tab-hover {
+  from {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+  }
+  to {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+}
+
+@keyframes tab-active {
+  from {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+  to {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+}
+
+.animate-tab-hover {
+  animation: tab-hover 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.animate-tab-active {
+  animation: tab-active 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @media print {

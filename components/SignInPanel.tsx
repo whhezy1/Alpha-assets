@@ -102,10 +102,10 @@ export function SignInPanel() {
               type="button"
               onClick={() => setTab(t.key)}
               className={cn(
-                "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition",
+                "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition animate-tab-hover",
                 on
                   ? "border border-brand/30 bg-brand/15 text-accent"
-                  : "border border-transparent text-muted hover:bg-white/[0.04] hover:text-foreground",
+                  : "border border-transparent text-muted hover:bg-surface/30 hover:text-brand",
               )}
             >
               <Icon className="h-3.5 w-3.5" />
