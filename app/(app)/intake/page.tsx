@@ -1,0 +1,273 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import {
+  PackagePlus,
+  Truck,
+  Wallet,
+  Boxes,
+  ArrowRight,
+  BadgeCheck,
+  FileText,
+  ClipboardList,
+  Plus,
+} from "lucide-react";
+import { prisma } from "@/lib/db";
+import { requireSession } from "@/lib/guard";
+import { createPurchaseOrder, receiveStock } from "@/app/actions/intake";
+import { CURRENCIES } from "@/lib/constants";
+import { dateShort, dateTime, money, relative } from "@/lib/format";
+import { toNgn, ngn } from "@/lib/currency";
+import {
+  Badge,
+  Field,
+  PageHeader,
+  Panel,
+  SectionTitle,
+  StatCard,
+  StatusBadge,
+  btn,
+  cn,
+  inputClass,
+  selectClass,
+} from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+
+export default async function IntakePage() {
+  const session = await requireSession();
+  const canWrite = session.can("intake:write");
+  const canFinance = session.can("finance:view");
+  if (!canWrite && !canFinance) redirect("/dashboard");
+
+  const [orders, ordered, vendors, inStockCount] = await Promise.all([
+    prisma.purchaseOrder.findMany({
+      include: { vendor: true, assets: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.asset.findMany({
+      where: { status: "Ordered" },
+      include: { category: true, site: true, purchaseOrder: { include: { vendor: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.vendor.findMany({ orderBy: { name: "asc" } }),
+    prisma.asset.count({ where: { status: "In Stock" } }),
+  ]);
+
+  const committed = orders.reduce((sum, po) => sum + toNgn(po.totalCost, po.currency), 0);
+  const awaitingValue = ordered.reduce((sum, a) => sum + toNgn(a.acquisitionCost, a.currency), 0);
+
+  return (
+    <div className="animate-fade-up">
+      <PageHeader
+        eyebrow="Procurement-to-stock"
+        title="Intake & Purchase Orders"
+        description="Link every asset to a PO, vendor, invoice, multi-currency cost, and warranty before it leaves the Ordered state."
+        actions={
+          canWrite ? (
+            <a href="#new-po" className={btn.primary}>
+              <Plus /> New purchase order
+            </a>
+          ) : undefined
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Open purchase orders" value={orders.length} sub={`${vendors.length} vendors on file`} icon={<ClipboardList />} tone="info" />
+        <StatCard
+          label="Committed PO value"
+          value={canFinance ? ngn(committed) : "Restricted"}
+          sub={canFinance ? "Indicative NGN roll-up" : "Finance and IT leadership only"}
+          icon={<Wallet />}
+          tone="brand"
+        />
+        <StatCard
+          label="Awaiting stock intake"
+          value={ordered.length}
+          sub={canFinance ? `${ngn(awaitingValue)} pending capitalisation` : "Pending receipt and capitalisation"}
+          icon={<Truck />}
+          tone="warning"
+        />
+        <StatCard label="In stock & available" value={inStockCount} sub="Ready to assign" icon={<Boxes />} tone="brand" />
+      </div>
+
+      {canWrite && (
+        <Panel className="mt-4" >
+          <SectionTitle title="Raise a purchase order" hint="Creates the financial header for incoming assets" />
+          <form action={createPurchaseOrder} id="new-po" className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Vendor" required>
+              <select name="vendorId" required className={selectClass}>
+                <option value="">Select vendor…</option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Invoice reference">
+              <input name="invoiceRef" placeholder="INV-…" className={inputClass} />
+            </Field>
+            {canFinance && (
+              <>
+                <Field label="Total cost">
+                  <input name="totalCost" type="number" step="0.01" placeholder="0" className={inputClass} />
+                </Field>
+                <Field label="Currency">
+                  <select name="currency" defaultValue="NGN" className={selectClass}>
+                    {Object.entries(CURRENCIES).map(([code, meta]) => (
+                      <option key={code} value={code}>
+                        {code} — {meta.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </>
+            )}
+            <Field label="Purchase date">
+              <input name="purchaseDate" type="date" className={inputClass} />
+            </Field>
+            <Field label="Notes" className="sm:col-span-2">
+              <input name="notes" placeholder="Contract terms, delivery window…" className={inputClass} />
+            </Field>
+            <div className="flex items-end">
+              <button type="submit" className={cn(btn.primary, "w-full")}>
+                <Plus /> Create PO
+              </button>
+            </div>
+          </form>
+        </Panel>
+      )}
+
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Panel>
+          <SectionTitle title="Purchase orders" hint={`${orders.length} records · multi-currency`} />
+          <div className="divide-y divide-line">
+            {orders.map((po) => (
+              <div key={po.id} className="px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-7 w-7 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                      <FileText className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <p className="font-[family-name:var(--font-mono)] text-[11px] text-accent">{po.poNumber}</p>
+                      <p className="text-[10px] text-muted-2">{po.vendor.name}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[12px] font-semibold tabular text-foreground">
+                      {canFinance ? money(po.totalCost, po.currency) : "Cost restricted"}
+                    </p>
+                    <p className="text-[10px] text-muted-2">{po.assets.length} assets linked</p>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-2">
+                  <span>Invoice {po.invoiceRef ?? "—"}</span>
+                  <span>·</span>
+                  <span>PO date {dateShort(po.purchaseDate)}</span>
+                  <span>·</span>
+                  <span>{po.vendor.country ?? "—"}</span>
+                  {canFinance && (
+                    <Badge tone="neutral" className="ml-auto">
+                      {ngn(toNgn(po.totalCost, po.currency))}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            ))}
+            {orders.length === 0 && (
+              <p className="px-4 py-8 text-center text-xs text-muted-2">No purchase orders yet.</p>
+            )}
+          </div>
+        </Panel>
+
+        <Panel>
+          <SectionTitle
+            title="Awaiting stock intake"
+            hint="Ordered assets must have a PO and cost before moving to In Stock"
+            action={<Badge tone="warning">{ordered.length} pending</Badge>}
+          />
+          <div className="divide-y divide-line">
+            {ordered.map((asset) => (
+              <div key={asset.id} className="px-4 py-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link href={`/assets/${asset.id}`} className="text-[12px] font-medium text-foreground hover:text-accent">
+                      {asset.name}
+                    </Link>
+                    <p className="font-[family-name:var(--font-mono)] text-[10px] text-muted-2">
+                      {asset.tag} · {asset.site?.name}
+                    </p>
+                  </div>
+                  <StatusBadge status={asset.status} />
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-3 text-[10px] text-muted-2">
+                  <span>{asset.category.name}</span>
+                  <span>{asset.purchaseOrder?.poNumber ?? "No PO linked"}</span>
+                  <span>
+                    {canFinance
+                      ? asset.acquisitionCost
+                        ? money(asset.acquisitionCost, asset.currency ?? "NGN")
+                        : "No cost"
+                      : "Cost restricted"}
+                  </span>
+                </div>
+                {canWrite && (
+                  <form action={receiveStock} className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-line bg-white/[0.02] p-2 sm:grid-cols-4">
+                    <input type="hidden" name="assetId" value={asset.id} />
+                    <select name="purchaseOrderId" defaultValue={asset.purchaseOrderId ?? ""} required className={cn(selectClass, "h-8 text-[11px]")}>
+                      <option value="">PO…</option>
+                      {orders.map((po) => (
+                        <option key={po.id} value={po.id}>
+                          {po.poNumber}
+                        </option>
+                      ))}
+                    </select>
+                    {canFinance ? (
+                      <input
+                        name="acquisitionCost"
+                        type="number"
+                        step="0.01"
+                        defaultValue={asset.acquisitionCost ?? ""}
+                        placeholder="Cost"
+                        className={cn(inputClass, "h-8 text-[11px]")}
+                      />
+                    ) : (
+                      <span className="flex items-center text-[10px] text-muted-2">
+                        Cost and currency are set by Finance.
+                      </span>
+                    )}
+                    <input name="warrantyExpiry" type="date" className={cn(inputClass, "h-8 text-[11px]")} />
+                    <button type="submit" className={cn(btn.small, "h-8 justify-center border-accent/30 bg-accent/10 text-accent")}>
+                      Receive
+                    </button>
+                  </form>
+                )}
+              </div>
+            ))}
+            {ordered.length === 0 && (
+              <p className="px-4 py-8 text-center text-xs text-muted-2">Nothing awaiting intake.</p>
+            )}
+          </div>
+        </Panel>
+      </div>
+
+      <Panel className="mt-4">
+        <SectionTitle title="Intake controls" hint="Why the gate exists" />
+        <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+          {[
+            { icon: BadgeCheck, title: "PO-linked before capitalisation", body: "No asset leaves Ordered without vendor, invoice, and cost on file." },
+            { icon: Wallet, title: "Multi-currency aware", body: "NGN, USD, GHS, and XOF costs roll up through indicative FX for TCO." },
+            { icon: Truck, title: "Warranty captured at intake", body: "Warranty expiry drives the 90/60/30-day refresh planning alerts." },
+          ].map((item) => (
+            <div key={item.title} className="rounded-xl border border-line bg-white/[0.02] p-3">
+              <item.icon className="mb-2 h-4 w-4 text-brand" />
+              <p className="text-[12px] font-medium text-foreground">{item.title}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted">{item.body}</p>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}

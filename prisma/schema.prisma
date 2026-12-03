@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Country {
+  id      String @id @default(cuid())
+  code    String @unique
+  name    String
+  sites   Site[]
+  users   User[]
+  assets  Asset[]
+}
+
+model BusinessUnit {
+  id      String @id @default(cuid())
+  code    String @unique
+  name    String
+  sites   Site[]
+  users   User[]
+  assets  Asset[]
+}
+
+model Site {
+  id             String       @id @default(cuid())
+  code           String       @unique
+  name           String
+  type           String
+  city           String
+  countryId      String
+  country        Country      @relation(fields: [countryId], references: [id])
+  businessUnitId String
+  businessUnit   BusinessUnit @relation(fields: [businessUnitId], references: [id])
+  users          User[]
+  assets         Asset[]
+  cycleCounts    CycleCount[]
+  createdAt      DateTime     @default(now())
+}
+
+model User {
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  role           String
+  title          String?
+  avatarHue      Int      @default(150)
+  active         Boolean  @default(true)
+  countryId      String?
+  country        Country? @relation(fields: [countryId], references: [id])
+  businessUnitId String?
+  businessUnit   BusinessUnit? @relation(fields: [businessUnitId], references: [id])
+  siteId         String?
+  site           Site?    @relation(fields: [siteId], references: [id])
+  createdAt      DateTime @default(now())
+
+  assetsAsCustodian Asset[]           @relation("Custodian")
+  custodyGiven      CustodyRecord[]    @relation("CustodyFrom")
+  custodyReceived   CustodyRecord[]    @relation("CustodyTo")
+  custodySigned     CustodyRecord[]    @relation("CustodySignedBy")
+  repairsOpened     RepairTicket[]     @relation("RepairOpenedBy")
+  loaners           LoanerCheckout[]
+  licenseSeats      LicenseAssignment[]
+  cycleCounts       CycleCount[]
+  scans             AuditScan[]
+  disposalRequests  DisposalRequest[]   @relation("DisposalRequestedBy")
+  disposalItApprove DisposalRequest[]   @relation("DisposalItApproved")
+  disposalFinApprove DisposalRequest[]  @relation("DisposalFinApproved")
+  auditLogs         AuditLog[]
+}
+
+model AssetCategory {
+  id                 String  @id @default(cuid())
+  name               String
+  kind               String
+  depreciationMonths Int     @default(36)
+  assets             Asset[]
+}
+
+model Vendor {
+  id             String         @id @default(cuid())
+  name           String
+  contact        String?
+  email          String?
+  country        String?
+  purchaseOrders PurchaseOrder[]
+  repairs        RepairTicket[]
+}
+
+model PurchaseOrder {
+  id           String    @id @default(cuid())
+  poNumber     String    @unique
+  vendorId     String
+  vendor       Vendor    @relation(fields: [vendorId], references: [id])
+  invoiceRef   String?
+  currency     String    @default("NGN")
+  totalCost    Float     @default(0)
+  purchaseDate DateTime  @default(now())
+  notes        String?
+  assets       Asset[]
+  createdAt    DateTime  @default(now())
+}
+
+model Asset {
+  id             String         @id @default(cuid())
+  tag            String         @unique
+  name           String
+  assetType      String         @default("HARDWARE")
+  categoryId     String
+  category       AssetCategory  @relation(fields: [categoryId], references: [id])
+  manufacturer   String?
+  model          String?
+  serial         String?
+  macAddress     String?
+  imei           String?
+  status         String         @default("In Stock")
+  condition      String         @default("Excellent")
+  countryId      String?
+  country        Country?       @relation(fields: [countryId], references: [id])
+  businessUnitId String?
+  businessUnit   BusinessUnit?  @relation(fields: [businessUnitId], references: [id])
+  siteId         String?
+  site           Site?          @relation(fields: [siteId], references: [id])
+  custodianId    String?
+  custodian      User?          @relation("Custodian", fields: [custodianId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder  PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  vendorId       String?
+  acquisitionCost Float?
+  currency       String?        @default("NGN")
+  purchaseDate   DateTime?
+  warrantyExpiry DateTime?
+  notes          String?
+
+  // Software / digital entitlement fields
+  licenseKey     String?
+  seats          Int?
+  assignedSeats  Int?
+  renewalDate    DateTime?
+  unitCost       Float?
+
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  custody          CustodyRecord[]
+  repairs          RepairTicket[]
+  loanerCheckouts  LoanerCheckout[]
+  licenseSeats     LicenseAssignment[]
+  scans            AuditScan[]
+  variances        Variance[]
+  disposalRequests DisposalRequest[]
+  auditLogs        AuditLog[]
+
+  @@index([status])
+  @@index([siteId])
+  @@index([countryId])
+  @@index([categoryId])
+}
+
+model CustodyRecord {
+  id             String   @id @default(cuid())
+  assetId        String
+  asset          Asset    @relation(fields: [assetId], references: [id])
+  fromUserId     String?
+  fromUser       User?    @relation("CustodyFrom", fields: [fromUserId], references: [id])
+  toUserId       String
+  toUser         User     @relation("CustodyTo", fields: [toUserId], references: [id])
+  type           String   @default("HANDOVER")
+  status         String   @default("PENDING")
+  signedById     String?
+  signedBy       User?    @relation("CustodySignedBy", fields: [signedById], references: [id])
+  signatureData  String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  signedAt       DateTime?
+}
+
+model RepairTicket {
+  id           String   @id @default(cuid())
+  ticketNo     String   @unique
+  assetId      String
+  asset        Asset    @relation(fields: [assetId], references: [id])
+  issue        String
+  status       String   @default("OPEN")
+  vendorId     String?
+  vendor       Vendor?  @relation(fields: [vendorId], references: [id])
+  rmaNumber    String?
+  openedById   String
+  openedBy     User     @relation("RepairOpenedBy", fields: [openedById], references: [id])
+  cost         Float?
+  currency     String?  @default("NGN")
+  loanerAssetId String?
+  createdAt    DateTime @default(now())
+  resolvedAt   DateTime?
+}
+
+model LoanerCheckout {
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id])
+  custodianId String
+  custodian   User     @relation(fields: [custodianId], references: [id])
+  dueDate     DateTime
+  returnedAt  DateTime?
+  status      String   @default("OUT")
+  createdAt   DateTime @default(now())
+}
+
+model LicenseAssignment {
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  assignedAt  DateTime @default(now())
+  lastActiveAt DateTime?
+  status      String   @default("ACTIVE")
+}
+
+model CycleCount {
+  id          String      @id @default(cuid())
+  name        String
+  siteId      String
+  site        Site        @relation(fields: [siteId], references: [id])
+  status      String      @default("PLANNED")
+  auditorId   String
+  auditor     User        @relation(fields: [auditorId], references: [id])
+  expected    Int         @default(0)
+  scanned     Int         @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime    @default(now())
+  scans       AuditScan[]
+  variances   Variance[]
+}
+
+model AuditScan {
+  id          String     @id @default(cuid())
+  cycleCountId String
+  cycleCount  CycleCount @relation(fields: [cycleCountId], references: [id])
+  assetId     String
+  asset       Asset      @relation(fields: [assetId], references: [id])
+  scannedTag  String
+  result      String     @default("PRESENT")
+  scannedById String
+  scannedBy   User       @relation(fields: [scannedById], references: [id])
+  offlineSync Boolean    @default(false)
+  scannedAt   DateTime   @default(now())
+}
+
+model Variance {
+  id          String     @id @default(cuid())
+  cycleCountId String
+  cycleCount  CycleCount @relation(fields: [cycleCountId], references: [id])
+  assetId     String
+  asset       Asset      @relation(fields: [assetId], references: [id])
+  type        String
+  note        String?
+  resolved    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+}
+
+model DisposalRequest {
+  id             String   @id @default(cuid())
+  assetId        String
+  asset          Asset    @relation(fields: [assetId], references: [id])
+  reason         String
+  status         String   @default("PENDING")
+  requestedById  String
+  requestedBy    User     @relation("DisposalRequestedBy", fields: [requestedById], references: [id])
+  itApprovedById String?
+  itApprovedBy   User?    @relation("DisposalItApproved", fields: [itApprovedById], references: [id])
+  financeApprovedById String?
+  financeApprovedBy User? @relation("DisposalFinApproved", fields: [financeApprovedById], references: [id])
+  certificateName String?
+  certificateRef  String?
+  createdAt      DateTime @default(now())
+  completedAt    DateTime?
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  action     String
+  actorId    String?
+  actorIdRef User?    @relation(fields: [actorId], references: [id])
+  actorName  String
+  ip         String   @default("197.210.0.1")
+  beforeJson String?
+  afterJson  String?
+  createdAt  DateTime @default(now())
+
+  assetId String?
+  asset   Asset? @relation(fields: [assetId], references: [id])
+
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+model OnboardingTask {
+  id           String   @id @default(cuid())
+  employeeName String
+  employeeEmail String  @unique
+  jobTitle     String
+  siteId       String?
+  startDate    DateTime
+  status       String   @default("PENDING")
+  itemsJson    String
+  createdAt    DateTime @default(now())
+}
+
+model OffboardingCase {
+  id                String   @id @default(cuid())
+  employeeName      String
+  employeeEmail     String   @unique
+  jobTitle          String
+  lastDay           DateTime
+  status            String   @default("OPEN")
+  devicesOutstanding Int     @default(0)
+  devicesReturned   Int      @default(0)
+  licensesToReclaim Int      @default(0)
+  licensesReclaimed Int      @default(0)
+  createdAt         DateTime @default(now())
+  clearedAt         DateTime?
+}
+
+model IntegrationConnector {
+  id         String   @id @default(cuid())
+  key        String   @unique
+  name       String
+  type       String
+  status     String   @default("MOCK")
+  lastSyncAt DateTime?
+  detail     String?
+}
