@@ -63,10 +63,6 @@ export default async function TrackPage({
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
       <div className="pointer-events-none absolute inset-0 grid-fade" />
-      <div
-        className="pointer-events-none absolute -left-40 top-0 h-[420px] w-[420px] rounded-full opacity-40 blur-[120px]"
-        style={{ background: "radial-gradient(circle, #008751 0%, transparent 65%)" }}
-      />
 
       <div className="relative mx-auto max-w-2xl px-5 py-8 sm:py-12">
         <div className="flex items-center justify-between gap-3">

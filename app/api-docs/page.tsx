@@ -1,0 +1,417 @@
+import Link from "next/link";
+import {
+  Activity,
+  ArrowRight,
+  Database,
+  FileJson,
+  KeyRound,
+  Lock,
+  Search,
+  Server,
+  ShieldCheck,
+} from "lucide-react";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/session";
+import { getBackendStats, type BackendStats } from "@/lib/backend-stats";
+import {
+  HTTP_ENDPOINTS,
+  PRODUCTION_BASE_URL,
+  SERVER_ACTIONS,
+  TABLES,
+} from "@/lib/api-catalogue";
+import { ROLES, type RoleKey } from "@/lib/rbac";
+import { Logo } from "@/components/Logo";
+import { ApiCatalogue } from "@/components/ApiCatalogue";
+import { CopyText } from "@/components/CopyText";
+import { Badge, Panel, btn, cn } from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "API & Backend — AlphaMead ITAMS",
+  description:
+    "Showcase of the Alpha Mead ITAMS backend: HTTP endpoints, server actions, data model, and access rules.",
+};
+
+function StatusTile({
+  icon: Icon,
+  label,
+  value,
+  sub,
+}: {
+  icon: typeof Activity;
+  label: string;
+  value: string;
+  sub: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface px-3.5 py-3">
+      <p className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">
+        <Icon className="h-3.5 w-3.5 text-brand" /> {label}
+      </p>
+      <p className="mt-1.5 text-[15px] font-semibold text-foreground">{value}</p>
+      <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{sub}</p>
+    </div>
+  );
+}
+
+export default async function ApiDocsPage() {
+  const session = await getSession().catch(() => null);
+
+  let databaseOk = false;
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    databaseOk = true;
+  } catch {
+    databaseOk = false;
+  }
+
+  let stats: BackendStats | null = null;
+  if (session && databaseOk) {
+    try {
+      stats = await getBackendStats();
+    } catch {
+      stats = null;
+    }
+  }
+
+  const countByModel = new Map((stats?.tableCounts ?? []).map((t) => [t.model, t.count]));
+  const roleLabel = new Map(ROLES.map((r) => [r.key, r.short]));
+  const maxStatusCount = Math.max(1, ...(stats?.assetsByStatus.map((s) => s.count) ?? [1]));
+
+  return (
+    <div className="relative min-h-screen bg-background">
+      <div className="pointer-events-none absolute inset-0 grid-fade" />
+      <div className="relative mx-auto max-w-6xl px-5 py-8 lg:px-8 lg:py-10">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Logo href="/" />
+          <div className="flex items-center gap-2">
+            <Link href="/track" className={btn.ghost}>
+              <Search /> Track asset
+            </Link>
+            {session ? (
+              <Link href="/dashboard" className={btn.primary}>
+                Dashboard <ArrowRight />
+              </Link>
+            ) : (
+              <Link href="/" className={btn.primary}>
+                Sign in <ArrowRight />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Hero */}
+        <div className="mt-10 max-w-3xl">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            API &amp; Backend Showcase
+          </p>
+          <h1 className="mt-2 text-balance text-[32px] font-semibold leading-[1.08] tracking-tight text-foreground sm:text-[42px]">
+            The ITAMS backend, in the open.
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
+            Every HTTP endpoint and server action that powers Alpha Mead&apos;s IT asset system —
+            what it does, who may call it, and how to try it. Modelled on Alpha Mead&apos;s CMMS
+            API portal, rendered in the ITAMS grey &amp; green theme.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-white px-2.5 py-1.5 font-mono text-[11px] text-foreground">
+              <Server className="h-3.5 w-3.5 text-brand" />
+              {PRODUCTION_BASE_URL}
+            </span>
+            <CopyText text={PRODUCTION_BASE_URL} label="Copy base URL" />
+            <a
+              href="/api/openapi.json"
+              target="_blank"
+              rel="noreferrer"
+              className={cn(btn.secondary, "h-8 px-2.5 text-[11px]")}
+            >
+              <FileJson /> openapi.json
+            </a>
+            <a
+              href="/api/health"
+              target="_blank"
+              rel="noreferrer"
+              className={cn(btn.secondary, "h-8 px-2.5 text-[11px]")}
+            >
+              <Activity /> /api/health
+            </a>
+          </div>
+        </div>
+
+        {/* Status strip */}
+        <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatusTile
+            icon={Activity}
+            label="API status"
+            value={databaseOk ? "Operational" : "Unreachable"}
+            sub="Probed live from this page’s server render."
+          />
+          <StatusTile
+            icon={Database}
+            label="Database"
+            value="SQLite via Prisma"
+            sub="20 tables — schema below. On Vercel the seeded DB is copied to a writable /tmp instance."
+          />
+          <StatusTile
+            icon={KeyRound}
+            label="Authentication"
+            value="Cookie session"
+            sub="httpOnly itams_uid + itams_role cookies, 7-day lifetime. IT Manager accounts only."
+          />
+          <StatusTile
+            icon={ShieldCheck}
+            label="Authorization"
+            value="20 permissions"
+            sub="Enforced server-side on every route handler and server action (requireCan)."
+          />
+        </div>
+
+        {/* Live data (manager only) */}
+        {stats ? (
+          <section className="mt-10" aria-label="Live backend data">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+                  Live data · IT Manager session
+                </p>
+                <h2 className="mt-1 text-lg font-semibold text-foreground">
+                  Signed in as {session?.user.name} — here&apos;s the backend right now
+                </h2>
+              </div>
+              {stats.latestAuditAt && (
+                <p className="text-[11px] text-muted-2">
+                  Latest audit event:{" "}
+                  {new Date(stats.latestAuditAt).toLocaleString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatusTile
+                icon={Server}
+                label="Assets"
+                value={String(countByModel.get("Asset") ?? 0)}
+                sub="Rows in the Asset registry."
+              />
+              <StatusTile
+                icon={KeyRound}
+                label="Users"
+                value={String(countByModel.get("User") ?? 0)}
+                sub="Seeded accounts incl. custodian identities."
+              />
+              <StatusTile
+                icon={FileJson}
+                label="Purchase orders"
+                value={String(countByModel.get("PurchaseOrder") ?? 0)}
+                sub="Procurement Intake records."
+              />
+              <StatusTile
+                icon={Activity}
+                label="Audit events · 24h"
+                value={String(stats.auditEvents24h)}
+                sub="Append-only AuditLog writes in the last day."
+              />
+            </div>
+            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+              <Panel className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-2">
+                  Assets by status
+                </p>
+                <ul className="mt-3 space-y-2">
+                  {stats.assetsByStatus.map((row) => (
+                    <li key={row.status}>
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="text-foreground">{row.status}</span>
+                        <span className="font-mono text-muted">{row.count}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                        <div
+                          className="h-full rounded-full bg-accent"
+                          style={{ width: `${Math.max(3, (row.count / maxStatusCount) * 100)}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+              <Panel className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-2">
+                  Users by role
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {stats.usersByRole.map((row) => (
+                    <Badge key={row.role} tone={row.role === "manager" ? "brand" : "neutral"}>
+                      {roleLabel.get(row.role as RoleKey) ?? row.role} · {row.count}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-muted">
+                  Only <strong className="text-foreground">manager</strong> accounts can sign in today;
+                  the other roles exist as custodian identities and RBAC definitions (see matrix below).
+                </p>
+              </Panel>
+            </div>
+          </section>
+        ) : (
+          <Panel className="mt-10 flex flex-wrap items-center gap-3 px-4 py-3.5">
+            <span className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface-raised text-muted">
+              <Lock className="h-4 w-4" />
+            </span>
+            <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-muted">
+              <strong className="text-foreground">Live record counts are IT Manager only.</strong>{" "}
+              The catalogue below is public; sign in with an IT Manager account (demo:{" "}
+              <span className="font-mono text-foreground">demo@alphamead.com</span>) and revisit this
+              page to see the database contents.
+            </p>
+            <Link href="/" className={cn(btn.secondary, "shrink-0")}>
+              Sign in <ArrowRight />
+            </Link>
+          </Panel>
+        )}
+
+        {/* Catalogue */}
+        <section className="mt-12" aria-label="Endpoint catalogue">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            Catalogue
+          </p>
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-foreground">
+            Endpoints &amp; server actions
+          </h2>
+          <p className="mb-5 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            {HTTP_ENDPOINTS.length} HTTP endpoints under <span className="font-mono text-foreground">/api</span>,
+            and {SERVER_ACTIONS.length} server actions across 9 modules. Search filters both lists.
+          </p>
+          <ApiCatalogue endpoints={HTTP_ENDPOINTS} actions={SERVER_ACTIONS} />
+        </section>
+
+        {/* Data model */}
+        <section className="mt-14" aria-label="Data model">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            Data model
+          </p>
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-foreground">
+            Database tables
+          </h2>
+          <p className="mb-5 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            Mirrors <span className="font-mono text-foreground">prisma/schema.prisma</span> (scalar
+            fields; relations omitted).
+            {stats
+              ? " Counts are live from the connected database."
+              : " Sign in as IT Manager to see live row counts."}
+          </p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {TABLES.map((table) => (
+              <Panel key={table.model} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-mono text-[13px] font-semibold text-foreground">{table.model}</p>
+                  <Badge tone={stats ? "brand" : "muted"}>
+                    {stats ? `${countByModel.get(table.model) ?? 0} rows` : "rows hidden"}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted">{table.description}</p>
+                <div className="mt-2.5 flex flex-wrap gap-1">
+                  {table.fields.map((field) => {
+                    const sensitive = field.endsWith(" !");
+                    const label = sensitive ? field.slice(0, -2) : field;
+                    return (
+                      <span
+                        key={field}
+                        className={cn(
+                          "rounded border px-1.5 py-0.5 font-mono text-[10px]",
+                          sensitive
+                            ? "border-danger/30 bg-danger/10 text-danger"
+                            : "border-border bg-surface-raised text-muted",
+                        )}
+                        title={sensitive ? "Sensitive — never exposed by the API" : undefined}
+                      >
+                        {label}
+                      </span>
+                    );
+                  })}
+                </div>
+                {table.sensitive && (
+                  <p className="mt-2 text-[10px] leading-relaxed text-danger">{table.sensitive}</p>
+                )}
+              </Panel>
+            ))}
+          </div>
+        </section>
+
+        {/* Access matrix */}
+        <section className="mt-14" aria-label="Access matrix">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            Authorization
+          </p>
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-foreground">
+            Roles &amp; permissions matrix
+          </h2>
+          <p className="mb-5 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            Defined in <span className="font-mono text-foreground">lib/rbac.ts</span> and enforced
+            on the server for every request. Note: this deployment currently lets only the{" "}
+            <strong className="text-foreground">IT Manager</strong> role sign in — the other roles
+            remain as custodian identities and future-ready RBAC definitions.
+          </p>
+          <Panel className="overflow-hidden">
+            <div className="overflow-x-auto scroll-thin">
+              <table className="w-full min-w-[760px] text-left text-[12px]">
+                <thead>
+                  <tr className="border-b border-border bg-surface-raised/70 text-[10px] uppercase tracking-wider text-muted-2">
+                    <th className="px-4 py-2.5 font-medium">Role</th>
+                    <th className="px-4 py-2.5 font-medium">Scope</th>
+                    <th className="px-4 py-2.5 font-medium">Permissions</th>
+                    <th className="px-4 py-2.5 font-medium">Can do</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {ROLES.map((role) => (
+                    <tr key={role.key} className="transition hover:bg-surface-raised/50">
+                      <td className="px-4 py-2.5">
+                        <span className="font-medium text-foreground">{role.short}</span>
+                        <span className="mt-0.5 block font-mono text-[10px] text-muted-2">{role.key}</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <Badge tone="muted">{role.scope}</Badge>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-muted">{role.permissions.length}</td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] leading-relaxed text-muted">
+                        {role.permissions.join(" · ")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-2">
+            Pricing (acquisition cost, PO totals, licence costs) additionally requires{" "}
+            <span className="font-mono text-foreground">finance:view</span> and is stripped from
+            every response and export without it. Every mutation also writes an append-only{" "}
+            <span className="font-mono text-foreground">AuditLog</span> entry with actor and IP.
+          </p>
+        </section>
+
+        {/* Footer */}
+        <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 pb-2">
+          <p className="text-[11px] text-muted-2">
+            Alpha Mead Group · Enterprise IT — ITAMS backend showcase. Source of truth:{" "}
+            <span className="font-mono">lib/api-catalogue.ts</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/api/openapi.json" target="_blank" rel="noreferrer" className={cn(btn.secondary, "h-8 px-2.5 text-[11px]")}>
+              <FileJson /> OpenAPI spec
+            </a>
+            <Link href="/" className={cn(btn.secondary, "h-8 px-2.5 text-[11px]")}>
+              Open ITAMS <ArrowRight />
+            </Link>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

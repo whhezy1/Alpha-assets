@@ -8,6 +8,7 @@ import {
   KeyRound,
   Loader2,
   Search,
+  Server,
   ShieldCheck,
 } from "lucide-react";
 import { ROLES } from "@/lib/rbac";
@@ -205,6 +206,13 @@ export function SignInPanel({ signedInName }: { signedInName?: string | null }) 
         className="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 py-2 text-[10px] font-medium text-muted transition hover:text-foreground"
       >
         <Search className="h-3 w-3" /> Track an asset by tag — no sign-in needed
+      </a>
+
+      <a
+        href="/api-docs"
+        className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 py-2 text-[10px] font-medium text-muted transition hover:text-foreground"
+      >
+        <Server className="h-3 w-3" /> Backend &amp; API showcase — endpoints, actions, data model
       </a>
 
       <p className="mt-3 flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-2">

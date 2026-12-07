@@ -117,6 +117,10 @@ Other seeded users (Field Engineer, Site Lead, Procurement & Finance, Compliance
 
 Asset Registry → **Import CSV** accepts a drag-and-drop file or pasted rows. Download the template, then preview every row before importing. Name, Category and Site are required; category, site and custodian are matched by name or email. Asset tags are generated automatically (`AMG-IT-YYYY-XXXX`), and each imported asset writes an audit entry.
 
+### Viewing the backend
+
+Open **`/api-docs`** (also linked from the sign-in panel) for a showcase of the backend in the browser: HTTP endpoints with curl examples, the server-action catalogue with required permissions, database tables and fields, and the roles × permissions matrix. When signed in as an IT Manager the page also shows live record counts. Programmatic access: `GET /api/health` (status; counts for IT Manager sessions only) and `GET /api/openapi.json` (OpenAPI 3.1 spec generated from `lib/api-catalogue.ts`). For raw local database browsing, run `npx prisma studio` and open http://localhost:5555 — note this only sees the local `prisma/dev.db`, not the ephemeral Vercel copy.
+
 ---
 
 Built for use with [Claude Code](https://claude.com/claude-code)
