@@ -1,4 +1,10 @@
-# Static Marketing Site Starter
+# Alpha Mead ITAMS
+
+IT asset management system for Alpha Mead Group, built on the Ship Studio Next.js starter.
+
+The app opens on the sign-in page. Sign in with a work email and password, or click a demo account to fill the form. After signing in, open **How to use ITAMS** in the sidebar (under Help) for module tutorials.
+
+## The Starter Template
 
 Build marketing sites with Claude Code. No coding required.
 
@@ -73,15 +79,43 @@ This starter follows **Human-First Design Principles**:
 
 ## Deploy
 
+Live site: **https://alpha-mead-itams.vercel.app**
+
 Deploy to Vercel with one click:
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new)
 
-Or deploy manually:
+Or deploy from the terminal:
+```bash
+npx vercel deploy --prod
+```
+
+Or build and run locally:
 ```bash
 npm run build
 npm start
 ```
+
+### How the database works on Vercel
+
+Vercel mounts deployments read-only, so SQLite cannot be written in place. `lib/db.ts` copies the bundled, pre-seeded `prisma/dev.db` into `/tmp` on first request and points Prisma at that copy. Sign-in, navigation, and writes all work, but changes reset whenever the serverless instance is recycled. For production data, swap the SQLite datasource for a hosted Postgres database and set `DATABASE_URL`.
+
+`next.config.ts` bundles `prisma/dev.db` into the deployment via `outputFileTracingIncludes`, and `prisma/schema.prisma` generates both the native and `rhel-openssl-3.0.x` query engines.
+
+### Demo accounts
+
+All seeded accounts use the password `demo1234`:
+
+| Account | Email | Role |
+| --- | --- | --- |
+| Demo Account | `demo@alphamead.com` | IT Manager |
+| Chidi Okonkwo | `chidi.okonkwo@alphamead.com` | IT Manager |
+| Amina Bello | `amina.bello@alphamead.com` | Field Engineer |
+| Tunde Adeyemi | `tunde.adeyemi@alphamead.com` | Site Lead |
+| Grace Mensah | `grace.mensah@alphamead.com` | Procurement & Finance |
+| Fatima Yusuf | `fatima.yusuf@alphamead.com` | Compliance Auditor |
+| Emeka Nwosu | `emeka.nwosu@alphamead.com` | Employee / Custodian |
+| Daniel Osei | `daniel.osei@primeserve.example` | External Contractor |
 
 ---
 
