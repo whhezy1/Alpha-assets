@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { getSession } from "@/lib/session";
+import { safeNextPath } from "@/lib/safe-next";
 import { Logo } from "@/components/Logo";
 import { SignInPanel } from "@/components/SignInPanel";
 
@@ -65,8 +66,14 @@ const QUICK_STARTS = [
   },
 ];
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
   const session = await getSession();
+  const { next } = await searchParams;
+  const nextPath = next ? safeNextPath(next, "") : undefined;
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
@@ -121,7 +128,7 @@ export default async function LoginPage() {
           </div>
 
           <div className="animate-fade-up">
-            <SignInPanel signedInName={session?.user.name ?? null} />
+            <SignInPanel signedInName={session?.user.name ?? null} nextPath={nextPath || undefined} />
           </div>
         </div>
 

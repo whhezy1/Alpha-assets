@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { ensureAuthAccounts, ensureSeed } from "@/lib/seed";
 import { verifyPassword } from "@/lib/password";
 import { ROLE_COOKIE, USER_COOKIE } from "@/lib/session";
+import { safeNextPath } from "@/lib/safe-next";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -14,11 +15,13 @@ const COOKIE_OPTIONS = {
 export async function POST(req: Request) {
   let email = "";
   let password = "";
+  let next = "/dashboard";
 
   try {
-    const body = (await req.json()) as { email?: unknown; password?: unknown };
+    const body = (await req.json()) as { email?: unknown; password?: unknown; next?: unknown };
     email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     password = typeof body.password === "string" ? body.password : "";
+    next = safeNextPath(body.next);
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid sign-in request." }, { status: 400 });
   }
@@ -67,7 +70,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const res = NextResponse.json({ ok: true, redirect: "/dashboard", role: user.role });
+    const res = NextResponse.json({ ok: true, redirect: next, role: user.role });
     res.cookies.set(ROLE_COOKIE, user.role, COOKIE_OPTIONS);
     res.cookies.set(USER_COOKIE, user.id, COOKIE_OPTIONS);
     return res;

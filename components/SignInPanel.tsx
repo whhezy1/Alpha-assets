@@ -8,7 +8,6 @@ import {
   KeyRound,
   Loader2,
   Search,
-  Server,
   ShieldCheck,
 } from "lucide-react";
 import { ROLES } from "@/lib/rbac";
@@ -17,7 +16,14 @@ import { btn, cn, inputClass } from "@/components/ui";
 
 const ROLE_LABEL = new Map(ROLES.map((role) => [role.key, role.short]));
 
-export function SignInPanel({ signedInName }: { signedInName?: string | null }) {
+export function SignInPanel({
+  signedInName,
+  nextPath,
+}: {
+  signedInName?: string | null;
+  /** Post-login destination (e.g. /api-docs when gated), already validated server-side. */
+  nextPath?: string;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,6 +46,7 @@ export function SignInPanel({ signedInName }: { signedInName?: string | null }) 
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password,
+          ...(nextPath ? { next: nextPath } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -54,7 +61,7 @@ export function SignInPanel({ signedInName }: { signedInName?: string | null }) 
         return;
       }
 
-      router.push(data.redirect ?? "/dashboard");
+      router.push(data.redirect ?? nextPath ?? "/dashboard");
     } catch {
       setError("Network error — check your connection and try again.");
       setPending(false);
@@ -86,8 +93,8 @@ export function SignInPanel({ signedInName }: { signedInName?: string | null }) 
       {signedInName && (
         <div className="mb-3 rounded-xl border border-brand/25 bg-brand/10 px-3 py-2 text-[11px] leading-relaxed text-foreground">
           You are already signed in as <span className="font-semibold">{signedInName}</span>.{" "}
-          <a href="/dashboard" className="font-semibold text-accent underline-offset-2 hover:underline">
-            Continue to the dashboard
+          <a href={nextPath ?? "/dashboard"} className="font-semibold text-accent underline-offset-2 hover:underline">
+            Continue{nextPath ? " to the backend showcase" : " to the dashboard"}
           </a>{" "}
           or sign in with another account below.
         </div>
@@ -206,13 +213,6 @@ export function SignInPanel({ signedInName }: { signedInName?: string | null }) 
         className="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 py-2 text-[10px] font-medium text-muted transition hover:text-foreground"
       >
         <Search className="h-3 w-3" /> Track an asset by tag — no sign-in needed
-      </a>
-
-      <a
-        href="/api-docs"
-        className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 py-2 text-[10px] font-medium text-muted transition hover:text-foreground"
-      >
-        <Server className="h-3 w-3" /> Backend &amp; API showcase — endpoints, actions, data model
       </a>
 
       <p className="mt-3 flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-2">

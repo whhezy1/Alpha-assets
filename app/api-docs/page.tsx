@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Activity,
   ArrowRight,
   Database,
   FileJson,
   KeyRound,
-  Lock,
   Search,
   Server,
   ShieldCheck,
@@ -57,6 +57,10 @@ function StatusTile({
 
 export default async function ApiDocsPage() {
   const session = await getSession().catch(() => null);
+
+  // The backend showcase lives behind sign-in: anonymous visitors are sent to
+  // the sign-in page first and returned here (/?next=/api-docs) after login.
+  if (!session) redirect("/?next=%2Fapi-docs");
 
   let databaseOk = false;
   try {
@@ -177,7 +181,7 @@ export default async function ApiDocsPage() {
                   Live data · IT Manager session
                 </p>
                 <h2 className="mt-1 text-lg font-semibold text-foreground">
-                  Signed in as {session?.user.name} — here&apos;s the backend right now
+                  Signed in as {session.user.name} — here&apos;s the backend right now
                 </h2>
               </div>
               {stats.latestAuditAt && (
@@ -261,17 +265,13 @@ export default async function ApiDocsPage() {
         ) : (
           <Panel className="mt-10 flex flex-wrap items-center gap-3 px-4 py-3.5">
             <span className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface-raised text-muted">
-              <Lock className="h-4 w-4" />
+              <Activity className="h-4 w-4" />
             </span>
             <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-muted">
-              <strong className="text-foreground">Live record counts are IT Manager only.</strong>{" "}
-              The catalogue below is public; sign in with an IT Manager account (demo:{" "}
-              <span className="font-mono text-foreground">demo@alphamead.com</span>) and revisit this
-              page to see the database contents.
+              <strong className="text-foreground">Live counts are temporarily unavailable</strong>{" "}
+              — the database did not respond just now. The catalogue and data model below remain
+              accurate; refresh in a moment to see live numbers.
             </p>
-            <Link href="/" className={cn(btn.secondary, "shrink-0")}>
-              Sign in <ArrowRight />
-            </Link>
           </Panel>
         )}
 
@@ -303,7 +303,7 @@ export default async function ApiDocsPage() {
             fields; relations omitted).
             {stats
               ? " Counts are live from the connected database."
-              : " Sign in as IT Manager to see live row counts."}
+              : " Live counts unavailable right now — refresh in a moment."}
           </p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {TABLES.map((table) => (
@@ -311,7 +311,7 @@ export default async function ApiDocsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-mono text-[13px] font-semibold text-foreground">{table.model}</p>
                   <Badge tone={stats ? "brand" : "muted"}>
-                    {stats ? `${countByModel.get(table.model) ?? 0} rows` : "rows hidden"}
+                    {stats ? `${countByModel.get(table.model) ?? 0} rows` : "count unavailable"}
                   </Badge>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted">{table.description}</p>

@@ -119,7 +119,7 @@ Asset Registry → **Import CSV** accepts a drag-and-drop file or pasted rows. D
 
 ### Viewing the backend
 
-Open **`/api-docs`** (also linked from the sign-in panel) for a showcase of the backend in the browser: HTTP endpoints with curl examples, the server-action catalogue with required permissions, database tables and fields, and the roles × permissions matrix. When signed in as an IT Manager the page also shows live record counts. Programmatic access: `GET /api/health` (status; counts for IT Manager sessions only) and `GET /api/openapi.json` (OpenAPI 3.1 spec generated from `lib/api-catalogue.ts`). For raw local database browsing, run `npx prisma studio` and open http://localhost:5555 — note this only sees the local `prisma/dev.db`, not the ephemeral Vercel copy.
+Open **`/api-docs`** on the main site — or the separate backend address **https://alpha-mead-itams-backend.vercel.app/api-docs**, a small redirect site that forwards into `/api-docs` here. Either way you land on the sign-in page first if you are not signed in, and are returned to the showcase after signing in as an IT Manager. The page shows HTTP endpoints with curl examples, the server-action catalogue with required permissions, database tables and fields with live row counts, and the roles × permissions matrix. Programmatic access: `GET /api/health` (status; counts for IT Manager sessions only) and `GET /api/openapi.json` (OpenAPI 3.1 spec generated from `lib/api-catalogue.ts`). For raw local database browsing, run `npx prisma studio` and open http://localhost:5555 — note this only sees the local `prisma/dev.db`, not the ephemeral Vercel copy.
 
 ---
 
