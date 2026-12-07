@@ -30,6 +30,7 @@ function resolveVercelDatasourceUrl(): string | undefined {
 // Only override the datasource on Vercel. Locally we leave Prisma to resolve
 // DATABASE_URL from .env relative to the schema, exactly as before.
 const datasourceUrl = resolveVercelDatasourceUrl();
+if (datasourceUrl) process.env.DATABASE_URL = datasourceUrl;
 
 export const prisma =
   globalForPrisma.prisma ??
