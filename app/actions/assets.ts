@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireCan, clientIp } from "@/lib/guard";
 import { writeAudit } from "@/lib/audit";
+import { normalizeMacAddress } from "@/lib/asset-quality";
 
 function str(fd: FormData, key: string): string | null {
   const v = fd.get(key);
@@ -191,39 +192,187 @@ export async function transitionAsset(formData: FormData): Promise<void> {
   revalidatePath("/custody");
 }
 
-export async function updateAsset(formData: FormData): Promise<void> {
-  const session = await requireCan("asset:write");
-  const assetId = str(formData, "assetId");
-  if (!assetId) throw new Error("Missing asset.");
+export type AssetUpdateResult = { ok: true } | { ok: false; error: string };
 
-  const asset = await prisma.asset.findUnique({ where: { id: assetId } });
-  if (!asset) throw new Error("Asset not found.");
+/**
+ * Shared asset-detail editor behind both the main web asset profile
+ * (updateAsset, void/throwing) and the backend Assets checker on /api-docs
+ * (returns a result object the client can display). Fields absent from the
+ * FormData keep their current values, so the existing profile form keeps
+ * working unchanged. Status is deliberately not editable here — lifecycle
+ * moves go through transitionAsset with its guards. Writes in one place:
+ * the Asset row, an ASSET_UPDATED audit entry, and revalidation of every
+ * surface that shows the asset (registry, profile, dashboard, backend page).
+ */
+export async function updateAssetDetails(formData: FormData): Promise<AssetUpdateResult> {
+  const session = await requireCan("asset:write");
+  const fail = (error: string): AssetUpdateResult => ({ ok: false, error });
+
+  const assetId = str(formData, "assetId");
+  if (!assetId) return fail("Missing asset.");
+  const present = (key: string) => formData.get(key) !== null;
+
+  const asset = await prisma.asset.findUnique({
+    where: { id: assetId },
+    include: { category: true },
+  });
+  if (!asset) return fail("Asset not found.");
+
+  const name = present("name") ? str(formData, "name") ?? asset.name : asset.name;
+
+  let categoryId = asset.categoryId;
+  let categoryKind = asset.category.kind;
+  if (present("categoryId")) {
+    const requested = str(formData, "categoryId");
+    if (requested) {
+      const category = await prisma.assetCategory.findUnique({ where: { id: requested } });
+      if (!category) return fail("Unknown category.");
+      categoryId = category.id;
+      categoryKind = category.kind;
+    }
+  }
+  const software = categoryKind === "SOFTWARE";
+
+  let siteId = asset.siteId;
+  let countryId = asset.countryId;
+  let businessUnitId = asset.businessUnitId;
+  if (present("siteId")) {
+    const requested = str(formData, "siteId");
+    if (requested) {
+      const site = await prisma.site.findUnique({ where: { id: requested } });
+      if (!site) return fail("Unknown site.");
+      siteId = site.id;
+      countryId = site.countryId;
+      businessUnitId = site.businessUnitId;
+    }
+  }
+
+  let custodianId: string | null = asset.custodianId;
+  if (present("custodianId")) {
+    const requested = str(formData, "custodianId");
+    if (!requested || requested === "none") {
+      custodianId = null;
+    } else {
+      const user = await prisma.user.findUnique({ where: { id: requested } });
+      if (!user) return fail("Unknown custodian.");
+      custodianId = user.id;
+    }
+  }
+
+  const serial = present("serial") ? str(formData, "serial") : asset.serial;
+  if (serial) {
+    const clash = await prisma.asset.findFirst({
+      where: { serial, id: { not: assetId } },
+      select: { tag: true },
+    });
+    if (clash) return fail(`Serial “${serial}” already belongs to ${clash.tag}.`);
+  }
+
+  let macAddress: string | null = present("macAddress") ? str(formData, "macAddress") : asset.macAddress;
+  if (macAddress) {
+    const normalized = normalizeMacAddress(macAddress);
+    if (!normalized) {
+      return fail("MAC address must look like AA:BB:CC:DD:EE:FF.");
+    }
+    macAddress = normalized;
+  }
+
+  const imei = present("imei") ? str(formData, "imei") : asset.imei;
+  if (imei && !/^\d{15}$/.test(imei.replace(/\s/g, ""))) {
+    return fail("IMEI must be exactly 15 digits.");
+  }
+
+  let condition = asset.condition;
+  if (present("condition")) {
+    const requested = str(formData, "condition");
+    if (requested) {
+      if (!CONDITION_VALUES.includes(requested)) return fail("Unknown condition.");
+      condition = requested;
+    }
+  }
+
+  const purchaseDate = present("purchaseDate") ? date(formData, "purchaseDate") : asset.purchaseDate;
+  const warrantyExpiry = present("warrantyExpiry")
+    ? date(formData, "warrantyExpiry")
+    : asset.warrantyExpiry;
+  if (purchaseDate && warrantyExpiry && warrantyExpiry < purchaseDate) {
+    return fail("Warranty expiry is before the purchase date.");
+  }
+
+  let acquisitionCost: number | null = asset.acquisitionCost;
+  if (present("acquisitionCost")) {
+    const raw = str(formData, "acquisitionCost");
+    if (!raw) {
+      acquisitionCost = null;
+    } else {
+      const parsed = num(formData, "acquisitionCost");
+      if (parsed === null || parsed < 0) return fail("Acquisition cost must be a number (0 or more).");
+      acquisitionCost = parsed;
+    }
+  }
+  const currency = present("currency")
+    ? (str(formData, "currency") ?? asset.currency)?.toUpperCase() ?? asset.currency
+    : asset.currency;
+
+  const seats = software
+    ? present("seats")
+      ? (() => {
+          const parsed = num(formData, "seats");
+          return parsed === null ? asset.seats : Math.trunc(parsed);
+        })()
+      : asset.seats
+    : null;
+  const renewalDate = software
+    ? present("renewalDate")
+      ? date(formData, "renewalDate")
+      : asset.renewalDate
+    : null;
 
   const before = {
     name: asset.name,
+    categoryId: asset.categoryId,
+    manufacturer: asset.manufacturer,
+    model: asset.model,
     serial: asset.serial,
+    macAddress: asset.macAddress,
+    imei: asset.imei,
     condition: asset.condition,
-    notes: asset.notes,
     siteId: asset.siteId,
+    custodianId: asset.custodianId,
+    purchaseDate: asset.purchaseDate?.toISOString() ?? null,
+    warrantyExpiry: asset.warrantyExpiry?.toISOString() ?? null,
+    acquisitionCost: asset.acquisitionCost,
+    currency: asset.currency,
+    seats: asset.seats,
+    renewalDate: asset.renewalDate?.toISOString() ?? null,
+    notes: asset.notes,
   };
 
-  const siteId = str(formData, "siteId") ?? asset.siteId;
-  const site = siteId ? await prisma.site.findUnique({ where: { id: siteId } }) : null;
-
-  await prisma.asset.update({
+  const updated = await prisma.asset.update({
     where: { id: assetId },
     data: {
-      name: str(formData, "name") ?? asset.name,
-      manufacturer: str(formData, "manufacturer"),
-      model: str(formData, "model"),
-      serial: str(formData, "serial"),
-      macAddress: str(formData, "macAddress"),
-      imei: str(formData, "imei"),
-      condition: str(formData, "condition") ?? asset.condition,
-      notes: str(formData, "notes"),
+      name,
+      assetType: software ? "SOFTWARE" : "HARDWARE",
+      categoryId,
+      manufacturer: present("manufacturer") ? str(formData, "manufacturer") : asset.manufacturer,
+      model: present("model") ? str(formData, "model") : asset.model,
+      serial,
+      macAddress,
+      imei,
+      condition,
       siteId,
-      countryId: site?.countryId ?? asset.countryId,
-      businessUnitId: site?.businessUnitId ?? asset.businessUnitId,
+      countryId,
+      businessUnitId,
+      custodianId,
+      purchaseDate,
+      warrantyExpiry,
+      acquisitionCost,
+      currency,
+      seats,
+      assignedSeats: software ? (asset.assignedSeats ?? 0) : null,
+      renewalDate,
+      unitCost: software ? acquisitionCost : null,
+      notes: present("notes") ? str(formData, "notes") : asset.notes,
     },
   });
 
@@ -231,22 +380,44 @@ export async function updateAsset(formData: FormData): Promise<void> {
     entityType: "Asset",
     entityId: assetId,
     assetId,
-    action: "UPDATED",
+    action: "ASSET_UPDATED",
     actorId: session.user.id,
     actorName: session.user.name,
     ip: await clientIp(),
     before,
     after: {
-      name: str(formData, "name"),
-      serial: str(formData, "serial"),
-      condition: str(formData, "condition"),
-      notes: str(formData, "notes"),
-      siteId,
+      name: updated.name,
+      categoryId: updated.categoryId,
+      manufacturer: updated.manufacturer,
+      model: updated.model,
+      serial: updated.serial,
+      macAddress: updated.macAddress,
+      imei: updated.imei,
+      condition: updated.condition,
+      siteId: updated.siteId,
+      custodianId: updated.custodianId,
+      purchaseDate: updated.purchaseDate?.toISOString() ?? null,
+      warrantyExpiry: updated.warrantyExpiry?.toISOString() ?? null,
+      acquisitionCost: updated.acquisitionCost,
+      currency: updated.currency,
+      seats: updated.seats,
+      renewalDate: updated.renewalDate?.toISOString() ?? null,
+      notes: updated.notes,
+      tag: updated.tag,
+      source: "/api-docs backend checker",
     },
   });
 
   revalidatePath(`/assets/${assetId}`);
   revalidatePath("/assets");
+  revalidatePath("/dashboard");
+  revalidatePath("/api-docs");
+  return { ok: true };
+}
+
+export async function updateAsset(formData: FormData): Promise<void> {
+  const result = await updateAssetDetails(formData);
+  if (!result.ok) throw new Error(result.error);
 }
 
 export type ImportRow = {

@@ -113,6 +113,52 @@ async function ensureDemoExtras(): Promise<void> {
     },
   });
 
+  // One-way migration: the Head of IT identity moved from the generic manager
+  // role to head_of_it. Only applied while the record still carries the old
+  // value, so later admin edits in the backend are never reverted by seeding.
+  const chidi = await prisma.user.findUnique({ where: { id: "u_manager" } });
+  if (chidi && chidi.role === "manager") {
+    await prisma.user.update({ where: { id: "u_manager" }, data: { role: "head_of_it" } });
+  }
+
+  // One-way migration: generated staff identities used the undefined "staff"
+  // role; normalize them to the defined custodian role so RBAC lookups and
+  // the backend role dropdown behave correctly on pre-existing databases.
+  await prisma.user.updateMany({ where: { role: "staff" }, data: { role: "custodian" } });
+
+  // Workforce identities for the newer backend roles (assignable custodians;
+  // leadership-only sign-in policy means they cannot authenticate).
+  await prisma.user.upsert({
+    where: { id: "u_intern" },
+    update: {},
+    create: {
+      id: "u_intern",
+      name: "Tobi Bakare",
+      email: "tobi.bakare@alphamead.com",
+      role: "intern",
+      title: "IT Intern",
+      avatarHue: 95,
+      siteId: "site_hq",
+      countryId: "c_ng",
+      businessUnitId: "bu_fm",
+    },
+  });
+  await prisma.user.upsert({
+    where: { id: "u_gradtrainee" },
+    update: {},
+    create: {
+      id: "u_gradtrainee",
+      name: "Zainab Sule",
+      email: "zainab.sule@alphamead.com",
+      role: "graduate_trainee",
+      title: "Graduate Trainee — IT",
+      avatarHue: 260,
+      siteId: "site_hq",
+      countryId: "c_ng",
+      businessUnitId: "bu_fm",
+    },
+  });
+
   await ensureAuthAccounts();
 
   const held = await prisma.asset.count({ where: { custodianId: external.id } });
@@ -200,7 +246,7 @@ async function doSeed(): Promise<void> {
 
   // ---- Demo role identities ------------------------------------------------
   const demoUsers = [
-    { id: "u_manager", name: "Chidi Okonkwo", email: "chidi.okonkwo@alphamead.com", role: "manager", title: "Head of IT", siteId: hq, hue: 150 },
+    { id: "u_manager", name: "Chidi Okonkwo", email: "chidi.okonkwo@alphamead.com", role: "head_of_it", title: "Head of IT", siteId: hq, hue: 150 },
     { id: "u_engineer", name: "Amina Bello", email: "amina.bello@alphamead.com", role: "engineer", title: "IT Support & Field Engineer", siteId: hq, hue: 165 },
     { id: "u_sitelead", name: "Tunde Adeyemi", email: "tunde.adeyemi@alphamead.com", role: "site_lead", title: "Facility Lead — Ikoyi HQ", siteId: hq, hue: 45 },
     { id: "u_finance", name: "Grace Mensah", email: "grace.mensah@alphamead.com", role: "finance", title: "Procurement & Finance Officer", siteId: "site_accra", hue: 200 },
@@ -234,7 +280,7 @@ async function doSeed(): Promise<void> {
         id: `u_staff_${i + 1}`,
         name,
         email: email.replace(/\s/g, ""),
-        role: "staff",
+        role: "custodian",
         title: pick(["Facilities Coordinator", "Property Manager", "Site Supervisor", "Finance Analyst", "Project Engineer", "Clinician Liaison"], i),
         siteId: site,
         countryId: country,

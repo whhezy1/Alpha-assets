@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { prisma } from "./db";
 import { ensureSeed } from "./seed";
-import { getRole, type Permission, type RoleDefinition } from "./rbac";
+import { getRole, SIGN_IN_ROLES, type Permission, type RoleDefinition, type RoleKey } from "./rbac";
 
 export type SessionUser = {
   id: string;
@@ -41,7 +41,7 @@ export async function getSession(): Promise<Session | null> {
 
   // ITAMS is scoped to IT leadership. Stale cookies from other roles are treated
   // as signed out so old links cannot reach the console.
-  if (user.role !== "manager") return null;
+  if (!SIGN_IN_ROLES.includes(user.role as RoleKey)) return null;
 
   const role = getRole(user.role);
 

@@ -1,11 +1,14 @@
 export type RoleKey =
   | "manager"
+  | "head_of_it"
   | "engineer"
   | "site_lead"
   | "finance"
   | "custodian"
   | "auditor"
-  | "external";
+  | "external"
+  | "intern"
+  | "graduate_trainee";
 
 export type Permission =
   | "asset:read"
@@ -54,6 +57,35 @@ export const ROLES: RoleDefinition[] = [
     label: "IT Asset Manager / Head of IT",
     short: "IT Manager",
     description: "Full control across every module, approvals, and executive reporting.",
+    scope: "global",
+    permissions: [
+      "asset:read",
+      "asset:write",
+      "intake:write",
+      "custody:read",
+      "custody:write",
+      "custody:sign",
+      "repair:write",
+      "repair:request",
+      "license:read",
+      "license:write",
+      "audit:write",
+      "disposal:request",
+      "disposal:approve:it",
+      "report:read",
+      "auditlog:read",
+      "finance:view",
+      "finance:write",
+      "settings:write",
+    ],
+    seedName: "Chidi Okonkwo",
+    seedTitle: "Head of IT",
+  },
+  {
+    key: "head_of_it",
+    label: "Head of IT",
+    short: "Head of IT",
+    description: "IT leadership accountable for the full estate — same authority as IT Manager today.",
     scope: "global",
     permissions: [
       "asset:read",
@@ -168,12 +200,48 @@ export const ROLES: RoleDefinition[] = [
     seedName: "Daniel Osei",
     seedTitle: "Facilities Contractor — PrimeServe",
   },
+  {
+    key: "intern",
+    label: "Intern",
+    short: "Intern",
+    description: "Supervised junior support identity — basics only, no sign-in under the leadership-only policy.",
+    scope: "self",
+    permissions: ["asset:read", "asset:own", "custody:sign", "repair:request"],
+    seedName: "Tobi Bakare",
+    seedTitle: "IT Intern",
+  },
+  {
+    key: "graduate_trainee",
+    label: "Graduate Trainee",
+    short: "Graduate Trainee",
+    description: "Supervised junior professional — assists audits and handovers, no sign-in under the leadership-only policy.",
+    scope: "self",
+    permissions: [
+      "asset:read",
+      "asset:own",
+      "custody:read",
+      "custody:sign",
+      "repair:request",
+      "audit:write",
+    ],
+    seedName: "Zainab Sule",
+    seedTitle: "Graduate Trainee — IT",
+  },
 ];
+
+/**
+ * Roles allowed to sign in to the web console. This deployment is scoped to
+ * IT leadership; every other role exists as an assignable workforce identity
+ * (custodians, support staff) but cannot authenticate. Widening sign-in later
+ * is a one-line change here — permissions for the other roles are already
+ * defined above.
+ */
+export const SIGN_IN_ROLES: RoleKey[] = ["manager", "head_of_it"];
 
 export const ROLE_MAP = new Map(ROLES.map((r) => [r.key, r]));
 
 export function getRole(key: string | undefined | null): RoleDefinition {
-  return ROLE_MAP.get((key ?? "") as RoleKey) ?? ROLES[1];
+  return ROLE_MAP.get((key ?? "") as RoleKey) ?? ROLE_MAP.get("engineer") ?? ROLES[0];
 }
 
 export function can(roleKey: string | undefined | null, permission: Permission): boolean {

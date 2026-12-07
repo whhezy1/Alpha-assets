@@ -29,7 +29,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     audience: "it",
   },
   {
-    role: "manager",
+    role: "head_of_it",
     name: "Chidi Okonkwo",
     title: "Head of IT",
     email: "chidi.okonkwo@alphamead.com",

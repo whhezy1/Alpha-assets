@@ -4,6 +4,7 @@ import { ensureAuthAccounts, ensureSeed } from "@/lib/seed";
 import { verifyPassword } from "@/lib/password";
 import { ROLE_COOKIE, USER_COOKIE } from "@/lib/session";
 import { safeNextPath } from "@/lib/safe-next";
+import { SIGN_IN_ROLES, type RoleKey } from "@/lib/rbac";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
 
     // This deployment is scoped to IT leadership only. Other seeded identities
     // remain in the database as asset custodians but cannot sign in.
-    if (user.role !== "manager") {
+    if (!SIGN_IN_ROLES.includes(user.role as RoleKey)) {
       return NextResponse.json(
         {
           ok: false,

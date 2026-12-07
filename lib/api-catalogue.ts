@@ -151,7 +151,7 @@ export const SERVER_ACTIONS: ServerActionEntry[] = [
   // Assets — app/actions/assets.ts (asset:write)
   { group: "Assets", name: "createAsset", file: "app/actions/assets.ts", permission: "asset:write", description: "Register a new asset; generates the next AMG-IT-YYYY-XXXX tag." },
   { group: "Assets", name: "transitionAsset", file: "app/actions/assets.ts", permission: "asset:write", description: "Move an asset through its lifecycle (Ordered → In Stock → Assigned …) with guard checks." },
-  { group: "Assets", name: "updateAsset", file: "app/actions/assets.ts", permission: "asset:write", description: "Edit asset details such as serial, condition, site and notes." },
+  { group: "Assets", name: "updateAsset", file: "app/actions/assets.ts", permission: "asset:write", description: "Edit asset details such as serial, condition, site and notes (delegates to updateAssetDetails). " },
   { group: "Assets", name: "importAssets", file: "app/actions/assets.ts", permission: "asset:write", description: "Bulk-create assets from parsed CSV rows; validates category, site and custodian per row and writes an IMPORTED audit entry per asset." },
   // Intake
   { group: "Procurement Intake", name: "createPurchaseOrder", file: "app/actions/intake.ts", permission: "intake:write", description: "Raise a purchase order against a vendor with invoice reference and expected delivery." },
@@ -187,6 +187,12 @@ export const SERVER_ACTIONS: ServerActionEntry[] = [
   // Settings
   { group: "Settings", name: "updateCategory", file: "app/actions/settings.ts", permission: "settings:write", description: "Update an asset category and its depreciation life." },
   { group: "Settings", name: "toggleConnector", file: "app/actions/settings.ts", permission: "settings:write", description: "Enable/disable an integration connector (Entra, Intune, ITSM, ERP, M365)." },
+  // Backend admin (users) — used by the Users section on /api-docs
+  { group: "Backend Admin · Users", name: "createUser", file: "app/actions/admin.ts", permission: "settings:write", description: "Create a user account with role and initial password (stored hashed). Leadership roles (Head of IT / IT Manager) can sign in; other roles are assignable identities." },
+  { group: "Backend Admin · Users", name: "updateUser", file: "app/actions/admin.ts", permission: "settings:write", description: "Edit a user's name, title, email or role from the backend page. Guards: cannot demote yourself or the last active leadership account." },
+  { group: "Backend Admin · Users", name: "setUserPassword", file: "app/actions/admin.ts", permission: "settings:write", description: "Set a new password for a user (min. 8 characters, confirmation required). The value is hashed and never logged; audit entry records only that a reset happened." },
+  { group: "Backend Admin · Users", name: "setUserActive", file: "app/actions/admin.ts", permission: "settings:write", description: "Activate or deactivate a user account. Deactivation blocks sign-in immediately but preserves custody/audit history (no hard delete)." },
+  { group: "Backend Admin · Assets", name: "updateAssetDetails", file: "app/actions/assets.ts", permission: "asset:write", description: "Edit asset details (serial, MAC, IMEI, dates, cost, custodian…) from the backend Assets checker — same core logic as the main web profile editor, with duplicate-serial and MAC/date validation." },
 ];
 
 export const TABLES: TableInfo[] = [

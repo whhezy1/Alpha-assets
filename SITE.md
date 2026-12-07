@@ -6,7 +6,7 @@
 
 - **Sign in** (`/`) — The entry point, and always the first page you see when the app opens. A branded sign-in screen for IT Manager accounts. Users sign in with a work email and password, and only IT leadership accounts are accepted — other identities are politely refused. Two demo IT Manager accounts fill the form in one click, and a "How to use ITAMS" section below explains the four-step workflow. The Alpha Mead name, logo, and tenant context are visible immediately.
 
-- **API & Backend Showcase** (`/api-docs`, also at the separate `api-alpha-itams.vercel.app` address which redirects here) — A sign-in-first page (modelled on Alpha Mead's CMMS API portal) that shows how the backend works: every HTTP endpoint with copyable curl examples, all 30 server actions grouped by module with the permission each requires, the full database table list with fields and live row counts, and the roles × permissions matrix. Anonymous visitors are redirected to the sign-in page and returned here after signing in as IT Manager. A machine-readable OpenAPI spec is served at `/api/openapi.json`, and `GET /api/health` reports service status (counts included only for IT Manager sessions). Password hashes and pricing are never shown.
+- **API & Backend Showcase** (`/api-docs`, also at the separate `api-alpha-itams.vercel.app` address which redirects here) — A sign-in-first page (modelled on Alpha Mead's CMMS API portal) that shows how the backend works: every HTTP endpoint with copyable curl examples, all server actions grouped by module with the permission each requires, the full database table list with fields and live row counts, and the roles × permissions matrix. It is also the editing surface: a **Users** section to create accounts and edit email/title/role (Head of IT, IT Manager, Intern, Graduate Trainee and the other roles), reset passwords, and activate/deactivate users; and an **Assets checker** that flags likely typos (duplicate/missing serials, malformed MAC/IMEI, inverted dates, status/custodian mismatches) and lets you correct asset information — edits write to the same records as the main web and are audit-logged everywhere. A machine-readable OpenAPI spec is served at `/api/openapi.json`, and `GET /api/health` reports service status (counts included only for leadership sessions). Password hashes and pricing are never shown. Anonymous visitors are redirected to the sign-in page and returned here after signing in as IT leadership.
 
 - **Command Center** (`/dashboard`) — The main landing page after sign-in. Shows the health of the entire asset estate at a glance: total assets, assignment and utilisation rates, assets due for renewal, open repairs, missing items, upcoming licence renewals, treatment of disposals, and a live activity feed. Country, business-unit, and site breakdowns make it easy to see where equipment sits.
 
@@ -50,15 +50,18 @@
 
 ## Roles At A Glance
 
-The web console is currently limited to **IT Manager** accounts. Other roles remain in the database so they can be named as custodians, but they cannot sign in:
+The web console is currently limited to **IT leadership** accounts (Head of IT and IT Manager). Other roles remain in the database so they can be named as custodians, but they cannot sign in:
 
-- **IT Manager** — The only sign-in role today. Full visibility, asset and custody administration, CSV import, disposal approval, reporting, settings, and audit access.
+- **Head of IT** — Signs in. Same full authority as IT Manager today: visibility, asset and custody administration, CSV import, disposal approval, reporting, settings, backend user/asset editing, and audit access.
+- **IT Manager** — Signs in. Full visibility, asset and custody administration, CSV import, disposal approval, reporting, settings, backend user/asset editing, and audit access.
 - **Field Engineer** — Day-to-day asset handling across the estate, intake, repairs, custody handovers, and audit scanning.
 - **Site / Facility Lead** — Scoped to their own site: asset visibility, custody actions, repairs, and physical verification for that location only.
 - **Procurement & Finance** — Purchase orders, licence costs, financial reporting, and the Finance side of disposal approval.
 - **Standard Employee (Custodian)** — Sees only the hardware they personally hold and their active software seats; can review their custody records and request repairs.
 - **Compliance Auditor** — Read-only assurance access across assets, custody, audits, reports, and the audit trail, without pricing.
 - **External / Contractor** — Can only track equipment assigned to them and submit repair requests. They do not see pricing, finance data, or the full estate.
+- **Intern** — Supervised junior support identity (cannot sign in today): basic permissions only — view own assets, sign custody handovers, request repairs.
+- **Graduate Trainee** — Supervised junior professional identity (cannot sign in today): Intern basics plus custody read access and assisting with audit/cycle-count scanning.
 
 ## Sign-in
 
@@ -76,6 +79,7 @@ The sign-in page (`/`) has a single path: work email + password.
 
 ## Recent Changes
 
+- **7 December 2026** — The backend showcase gained editing: a **Users** section (create accounts with grouped roles — Head of IT, IT Manager, Intern, Graduate Trainee and more — edit email/title/role, reset passwords, activate/deactivate) and an **Assets checker** that flags likely typos and lets you correct asset information, synced instantly with the main web and audit-logged. Sign-in now accepts Head of IT as well as IT Manager (`SIGN_IN_ROLES` in `lib/rbac.ts`).
 - **7 December 2026** — Added a sign-in-first **API & Backend Showcase** page (`/api-docs`, reached via the separate `api-alpha-itams.vercel.app` redirect site) in the style of Alpha Mead's CMMS API portal: searchable endpoint catalogue with curl examples, server-action reference with permissions, database tables with fields, and the RBAC matrix. IT Manager sessions additionally see live record counts. Backed by new `GET /api/health` and `GET /api/openapi.json` endpoints, both generated from `lib/api-catalogue.ts`.
 - **7 December 2026** — Replaced the Asset Registry's CSV export with **CSV import**. Upload a file or paste rows, download a template, preview every row with per-row validation, and import in bulk with automatic `AMG-IT-YYYY-XXXX` tags and an audit entry per asset.
 - **7 December 2026** — The console is now **IT Manager only**. Non-manager accounts are refused at sign-in, stale sessions resolve as signed out, and the role switcher has been retired. The public `/track` page is unchanged.

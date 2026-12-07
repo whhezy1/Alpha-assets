@@ -19,9 +19,12 @@ import {
   SERVER_ACTIONS,
   TABLES,
 } from "@/lib/api-catalogue";
-import { ROLES, type RoleKey } from "@/lib/rbac";
+import { ROLES, SIGN_IN_ROLES, type RoleKey } from "@/lib/rbac";
+import { assetIssuesMap } from "@/lib/asset-quality";
 import { Logo } from "@/components/Logo";
 import { ApiCatalogue } from "@/components/ApiCatalogue";
+import { UserManager, type ManagedUser, type RoleOption } from "@/components/UserManager";
+import { AssetManager, type AssetOption, type ManagedAsset } from "@/components/AssetManager";
 import { CopyText } from "@/components/CopyText";
 import { Badge, Panel, btn, cn } from "@/components/ui";
 
@@ -82,6 +85,86 @@ export default async function ApiDocsPage() {
   const countByModel = new Map((stats?.tableCounts ?? []).map((t) => [t.model, t.count]));
   const roleLabel = new Map(ROLES.map((r) => [r.key, r.short]));
   const maxStatusCount = Math.max(1, ...(stats?.assetsByStatus.map((s) => s.count) ?? [1]));
+
+  // --- Backend editing data (users + assets checker) -------------------------
+  const roleOptions: RoleOption[] = ROLES.map((role) => ({
+    key: role.key,
+    label: role.label,
+    short: role.short,
+    scope: role.scope,
+    permissionCount: role.permissions.length,
+    canSignIn: SIGN_IN_ROLES.includes(role.key),
+  }));
+
+  let managedUsers: ManagedUser[] = [];
+  let managedAssets: ManagedAsset[] = [];
+  let categoryOptions: AssetOption[] = [];
+  let siteOptions: AssetOption[] = [];
+  try {
+    const [users, assetsRaw, categoriesRaw, sitesRaw] = await Promise.all([
+      prisma.user.findMany({
+        select: { id: true, name: true, email: true, role: true, title: true, active: true, avatarHue: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.asset.findMany({
+        select: {
+          id: true, tag: true, name: true, assetType: true, status: true, condition: true,
+          categoryId: true, serial: true, macAddress: true, imei: true,
+          manufacturer: true, model: true, custodianId: true,
+          purchaseDate: true, warrantyExpiry: true, acquisitionCost: true, currency: true,
+          seats: true, renewalDate: true, notes: true, siteId: true,
+          category: { select: { name: true, kind: true } },
+          site: { select: { name: true, country: { select: { code: true } } } },
+          custodian: { select: { name: true } },
+        },
+        orderBy: { tag: "asc" },
+      }),
+      prisma.assetCategory.findMany({ select: { id: true, name: true, kind: true }, orderBy: { name: "asc" } }),
+      prisma.site.findMany({
+        select: { id: true, name: true, country: { select: { code: true } } },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+    managedUsers = users;
+    const issues = assetIssuesMap(assetsRaw);
+    managedAssets = assetsRaw.map((asset) => ({
+      id: asset.id,
+      tag: asset.tag,
+      name: asset.name,
+      assetType: asset.assetType,
+      status: asset.status,
+      condition: asset.condition,
+      categoryId: asset.categoryId,
+      categoryName: asset.category.name,
+      siteId: asset.siteId,
+      siteLabel: asset.site ? `${asset.site.name} · ${asset.site.country.code}` : "—",
+      serial: asset.serial,
+      macAddress: asset.macAddress,
+      imei: asset.imei,
+      manufacturer: asset.manufacturer,
+      model: asset.model,
+      custodianId: asset.custodianId,
+      custodianName: asset.custodian?.name ?? null,
+      purchaseDate: asset.purchaseDate?.toISOString() ?? null,
+      warrantyExpiry: asset.warrantyExpiry?.toISOString() ?? null,
+      acquisitionCost: asset.acquisitionCost,
+      currency: asset.currency,
+      seats: asset.seats,
+      renewalDate: asset.renewalDate?.toISOString() ?? null,
+      notes: asset.notes,
+      issues: issues.get(asset.id) ?? [],
+    }));
+    categoryOptions = categoriesRaw.map((c) => ({ id: c.id, label: c.name, kind: c.kind }));
+    siteOptions = sitesRaw.map((s) => ({ id: s.id, label: `${s.name} · ${s.country.code}` }));
+  } catch {
+    managedUsers = [];
+    managedAssets = [];
+  }
+  const custodianOptions: AssetOption[] = managedUsers.map((u) => ({
+    id: u.id,
+    label: `${u.name} — ${u.email}`,
+  }));
+  const assetsNeedingAttention = managedAssets.filter((a) => a.issues.length > 0).length;
 
   return (
     <div className="relative min-h-screen bg-background">
@@ -274,6 +357,68 @@ export default async function ApiDocsPage() {
             </p>
           </Panel>
         )}
+
+        {/* Users backend */}
+        <section className="mt-14" aria-label="User management" id="users">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            Backend · Manage
+          </p>
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-foreground">
+            Users, roles &amp; passwords
+          </h2>
+          <p className="mb-4 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            Create accounts and keep them correct: change a user&apos;s email, title or role, reset a
+            forgotten password, or deactivate an account. Every change is written to the Audit Trail.
+          </p>
+          <details className="mb-4 rounded-xl border border-border bg-surface">
+            <summary className="cursor-pointer list-none px-4 py-2.5 text-[12px] font-medium text-muted">
+              How to edit users &amp; passwords
+            </summary>
+            <ol className="list-inside list-decimal space-y-1.5 border-t border-border px-4 py-3 text-[12px] leading-relaxed text-muted">
+              <li>Use <strong className="text-foreground">New user</strong> or a row&apos;s <strong className="text-foreground">Edit</strong> button. The <strong className="text-foreground">Role</strong> dropdown groups roles as Leadership (Head of IT, IT Manager — these can sign in), Operations, and Workforce (Employee, External, <strong className="text-foreground">Intern</strong>, <strong className="text-foreground">Graduate Trainee</strong> — identities only under the leadership-only policy).</li>
+              <li>Fix the email or title, save — duplicate emails are rejected.</li>
+              <li>For passwords, use <strong className="text-foreground">Reset password</strong> on the row: type the new password twice (min. 8 characters). The current password is never displayed.</li>
+              <li>To lock an account without losing history, use <strong className="text-foreground">Deactivate</strong> — sign-in stops immediately; <strong className="text-foreground">Reactivate</strong> restores it. You can&apos;t deactivate or demote yourself, or the last active leadership account.</li>
+              <li>Verify any change in the <Link href="/audit-log" className="font-medium text-accent underline-offset-2 hover:underline">Audit Trail</Link>.</li>
+            </ol>
+          </details>
+          <UserManager users={managedUsers} roles={roleOptions} currentUserId={session.user.id} />
+        </section>
+
+        {/* Assets checker backend */}
+        <section className="mt-14" aria-label="Asset checker" id="assets">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            Backend · Data quality
+          </p>
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-foreground">
+            Assets checker — fix typos &amp; bad data
+          </h2>
+          <p className="mb-4 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            Registration typos shouldn&apos;t live forever. This checker flags likely mistakes —
+            duplicate or missing serials, malformed MAC/IMEI, warranty dates before purchase,
+            Assigned-without-custodian — and lets you correct the record. Edits write to the same
+            Asset rows the main web uses, so fixes appear instantly in the Asset Registry, reports
+            and the public tracker, with an audit entry.{" "}
+            <strong className="text-foreground">{assetsNeedingAttention} asset{assetsNeedingAttention === 1 ? "" : "s"} currently flagged.</strong>
+          </p>
+          <details className="mb-4 rounded-xl border border-border bg-surface">
+            <summary className="cursor-pointer list-none px-4 py-2.5 text-[12px] font-medium text-muted">
+              How to fix a typo in asset information
+            </summary>
+            <ol className="list-inside list-decimal space-y-1.5 border-t border-border px-4 py-3 text-[12px] leading-relaxed text-muted">
+              <li>Search by tag or serial (or switch on <strong className="text-foreground">Needs attention only</strong>) and open <strong className="text-foreground">Edit</strong>.</li>
+              <li>Correct the field — name, serial, MAC, IMEI, model, site, custodian, dates, cost… The <strong className="text-foreground">tag is locked</strong> because it&apos;s printed on the QR label; <strong className="text-foreground">status</strong> stays in the main web profile where lifecycle guards live.</li>
+              <li>Save. Duplicate serials, malformed MACs and inverted dates are rejected with an explanation naming the conflicting record.</li>
+              <li>Confirm the fix in the <Link href="/assets" className="font-medium text-accent underline-offset-2 hover:underline">Asset Registry</Link> or search the corrected serial on the <Link href="/track" className="font-medium text-accent underline-offset-2 hover:underline">public tracker</Link>.</li>
+            </ol>
+          </details>
+          <AssetManager
+            assets={managedAssets}
+            categories={categoryOptions}
+            sites={siteOptions}
+            custodians={custodianOptions}
+          />
+        </section>
 
         {/* Catalogue */}
         <section className="mt-12" aria-label="Endpoint catalogue">
