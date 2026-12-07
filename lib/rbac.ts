@@ -1,14 +1,4 @@
-export type RoleKey =
-  | "manager"
-  | "head_of_it"
-  | "engineer"
-  | "site_lead"
-  | "finance"
-  | "custodian"
-  | "auditor"
-  | "external"
-  | "intern"
-  | "graduate_trainee";
+export type RoleKey = "super_admin" | "head_of_it" | "manager";
 
 export type Permission =
   | "asset:read"
@@ -43,205 +33,109 @@ export type RoleDefinition = {
   seedTitle: string;
 };
 
-const ALL_READ: Permission[] = [
+const ALL_PERMISSIONS: Permission[] = [
   "asset:read",
+  "asset:write",
+  "asset:own",
+  "intake:write",
   "custody:read",
+  "custody:write",
+  "custody:sign",
+  "repair:write",
+  "repair:request",
   "license:read",
+  "license:write",
+  "audit:write",
+  "disposal:request",
+  "disposal:approve:it",
+  "disposal:approve:finance",
   "report:read",
   "auditlog:read",
+  "finance:view",
+  "finance:write",
+  "settings:write",
+];
+
+/** Head of IT / IT Manager set: everything except self-scoped ownership and the finance side of dual disposal approval. */
+const LEADERSHIP_PERMISSIONS: Permission[] = [
+  "asset:read",
+  "asset:write",
+  "intake:write",
+  "custody:read",
+  "custody:write",
+  "custody:sign",
+  "repair:write",
+  "repair:request",
+  "license:read",
+  "license:write",
+  "audit:write",
+  "disposal:request",
+  "disposal:approve:it",
+  "report:read",
+  "auditlog:read",
+  "finance:view",
+  "finance:write",
+  "settings:write",
 ];
 
 export const ROLES: RoleDefinition[] = [
   {
-    key: "manager",
-    label: "IT Asset Manager / Head of IT",
-    short: "IT Manager",
-    description: "Full control across every module, approvals, and executive reporting.",
+    key: "super_admin",
+    label: "Super Admin",
+    short: "Super Admin",
+    description: "Full control across every module, user administration, and both disposal approvals.",
     scope: "global",
-    permissions: [
-      "asset:read",
-      "asset:write",
-      "intake:write",
-      "custody:read",
-      "custody:write",
-      "custody:sign",
-      "repair:write",
-      "repair:request",
-      "license:read",
-      "license:write",
-      "audit:write",
-      "disposal:request",
-      "disposal:approve:it",
-      "report:read",
-      "auditlog:read",
-      "finance:view",
-      "finance:write",
-      "settings:write",
-    ],
-    seedName: "Chidi Okonkwo",
-    seedTitle: "Head of IT",
+    permissions: ALL_PERMISSIONS,
+    seedName: "Super Admin",
+    seedTitle: "Super Admin — full console",
   },
   {
     key: "head_of_it",
     label: "Head of IT",
     short: "Head of IT",
-    description: "IT leadership accountable for the full estate — same authority as IT Manager today.",
+    description: "IT leadership accountable for the full estate, approvals, and executive reporting.",
     scope: "global",
-    permissions: [
-      "asset:read",
-      "asset:write",
-      "intake:write",
-      "custody:read",
-      "custody:write",
-      "custody:sign",
-      "repair:write",
-      "repair:request",
-      "license:read",
-      "license:write",
-      "audit:write",
-      "disposal:request",
-      "disposal:approve:it",
-      "report:read",
-      "auditlog:read",
-      "finance:view",
-      "finance:write",
-      "settings:write",
-    ],
-    seedName: "Chidi Okonkwo",
+    permissions: LEADERSHIP_PERMISSIONS,
+    seedName: "Head of IT",
     seedTitle: "Head of IT",
   },
   {
-    key: "engineer",
-    label: "IT Support & Field Engineer",
-    short: "Field Engineer",
-    description: "Register, move, repair, and audit assets in the field with QR scanning.",
+    key: "manager",
+    label: "IT Manager",
+    short: "IT Manager",
+    description: "Runs the asset estate day-to-day: registry, procurement, custody, audits, repairs, licences, and reporting.",
     scope: "global",
-    permissions: [
-      "asset:read",
-      "asset:write",
-      "intake:write",
-      "custody:read",
-      "custody:write",
-      "custody:sign",
-      "repair:write",
-      "repair:request",
-      "license:read",
-      "audit:write",
-      "disposal:request",
-      "report:read",
-    ],
-    seedName: "Amina Bello",
-    seedTitle: "IT Support & Field Engineer",
-  },
-  {
-    key: "site_lead",
-    label: "Site / Facility Lead",
-    short: "Site Lead",
-    description: "Site-scoped inventory, quarterly cycle counts, and fault flagging.",
-    scope: "site",
-    permissions: [
-      "asset:read",
-      "asset:own",
-      "custody:read",
-      "repair:request",
-      "audit:write",
-      "report:read",
-    ],
-    seedName: "Tunde Adeyemi",
-    seedTitle: "Facility Lead — Ikoyi HQ",
-  },
-  {
-    key: "finance",
-    label: "Procurement & Finance Officer",
-    short: "Procurement / Finance",
-    description: "PO placeholders, cost and contract data, TCO and depreciation.",
-    scope: "global",
-    permissions: [
-      "asset:read",
-      "intake:write",
-      "custody:read",
-      "license:read",
-      "disposal:approve:finance",
-      "report:read",
-      "auditlog:read",
-      "finance:view",
-      "finance:write",
-    ],
-    seedName: "Grace Mensah",
-    seedTitle: "Procurement & Finance Officer",
-  },
-  {
-    key: "custodian",
-    label: "Standard Employee (Custodian)",
-    short: "Employee",
-    description: "View assigned devices, confirm handovers, report loss or repair.",
-    scope: "self",
-    permissions: ["asset:read", "asset:own", "custody:read", "custody:sign", "repair:request"],
-    seedName: "Emeka Nwosu",
-    seedTitle: "Facilities Coordinator",
-  },
-  {
-    key: "auditor",
-    label: "Internal / ISO Compliance Auditor",
-    short: "Compliance Auditor",
-    description: "Read-only chain-of-custody, immutable logs, and compliance reports.",
-    scope: "global",
-    permissions: [...ALL_READ],
-    seedName: "Fatima Yusuf",
-    seedTitle: "ISO Compliance Auditor",
-  },
-  {
-    key: "external",
-    label: "External Contractor / Vendor",
-    short: "External",
-    description: "Track only the equipment assigned to you and request service.",
-    scope: "self",
-    permissions: ["asset:read", "asset:own", "custody:read", "custody:sign", "repair:request"],
-    seedName: "Daniel Osei",
-    seedTitle: "Facilities Contractor — PrimeServe",
-  },
-  {
-    key: "intern",
-    label: "Intern",
-    short: "Intern",
-    description: "Supervised junior support identity — basics only, no sign-in under the leadership-only policy.",
-    scope: "self",
-    permissions: ["asset:read", "asset:own", "custody:sign", "repair:request"],
-    seedName: "Tobi Bakare",
-    seedTitle: "IT Intern",
-  },
-  {
-    key: "graduate_trainee",
-    label: "Graduate Trainee",
-    short: "Graduate Trainee",
-    description: "Supervised junior professional — assists audits and handovers, no sign-in under the leadership-only policy.",
-    scope: "self",
-    permissions: [
-      "asset:read",
-      "asset:own",
-      "custody:read",
-      "custody:sign",
-      "repair:request",
-      "audit:write",
-    ],
-    seedName: "Zainab Sule",
-    seedTitle: "Graduate Trainee — IT",
+    permissions: LEADERSHIP_PERMISSIONS,
+    seedName: "IT Manager",
+    seedTitle: "IT Manager — full console",
   },
 ];
 
 /**
- * Roles allowed to sign in to the web console. This deployment is scoped to
- * IT leadership; every other role exists as an assignable workforce identity
- * (custodians, support staff) but cannot authenticate. Widening sign-in later
- * is a one-line change here — permissions for the other roles are already
- * defined above.
+ * Every role in this deployment can sign in — the backend user section only
+ * ever assigns these three roles, so a created user always reflects on the
+ * main sign-in page. Kept as a named list so sign-in policy lives in one place.
  */
-export const SIGN_IN_ROLES: RoleKey[] = ["manager", "head_of_it"];
+export const SIGN_IN_ROLES: RoleKey[] = ["super_admin", "head_of_it", "manager"];
+
+/** Roles that may be assigned when creating/editing users in the backend. */
+export const ASSIGNABLE_ROLES: RoleKey[] = SIGN_IN_ROLES;
+
+/** Hierarchy for user administration: higher can manage lower (or equal) accounts. */
+const ROLE_RANK: Record<RoleKey, number> = {
+  super_admin: 3,
+  head_of_it: 2,
+  manager: 1,
+};
+
+export function roleRank(key: string | undefined | null): number {
+  return ROLE_RANK[(key ?? "") as RoleKey] ?? 0;
+}
 
 export const ROLE_MAP = new Map(ROLES.map((r) => [r.key, r]));
 
 export function getRole(key: string | undefined | null): RoleDefinition {
-  return ROLE_MAP.get((key ?? "") as RoleKey) ?? ROLE_MAP.get("engineer") ?? ROLES[0];
+  return ROLE_MAP.get((key ?? "") as RoleKey) ?? ROLE_MAP.get("manager") ?? ROLES[0];
 }
 
 export function can(roleKey: string | undefined | null, permission: Permission): boolean {

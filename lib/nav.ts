@@ -19,7 +19,6 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ["asset:read"],
     group: "Overview",
     hint: "Executive KPIs, alerts, and activity",
-    hideFor: ["external"],
   },
   {
     href: "/assets",

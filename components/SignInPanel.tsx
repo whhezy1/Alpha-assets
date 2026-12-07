@@ -5,16 +5,11 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
-  KeyRound,
   Loader2,
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { ROLES } from "@/lib/rbac";
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, type DemoAccount } from "@/lib/demo-accounts";
 import { btn, cn, inputClass } from "@/components/ui";
-
-const ROLE_LABEL = new Map(ROLES.map((role) => [role.key, role.short]));
 
 export function SignInPanel({
   signedInName,
@@ -68,12 +63,6 @@ export function SignInPanel({
     }
   }
 
-  function fillDemoAccount(account: DemoAccount) {
-    setEmail(account.email);
-    setPassword(DEMO_PASSWORD);
-    setError("");
-  }
-
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
       <div className="mb-4 flex items-end justify-between gap-3">
@@ -86,7 +75,7 @@ export function SignInPanel({
           </h2>
         </div>
         <span className="rounded-md border border-border bg-surface-raised px-2 py-1 text-[10px] text-muted">
-          IT Manager access
+          Leadership access
         </span>
       </div>
 
@@ -101,7 +90,8 @@ export function SignInPanel({
       )}
 
       <p className="rounded-xl border border-border bg-surface-raised px-3 py-2 text-[11px] leading-relaxed text-muted">
-        ITAMS is currently limited to IT Manager accounts. It&apos;s used by IT leadership to run the
+        ITAMS is currently limited to IT leadership accounts (Super Admin, Head of IT and IT Manager).
+        It&apos;s used by IT leadership to run the
         full asset estate — registry, procurement, custody, audits, and reporting.
       </p>
 
@@ -122,11 +112,8 @@ export function SignInPanel({
         </label>
 
         <label className="block">
-          <span className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
-            <span>Password</span>
-            <span className="font-mono text-[10px] normal-case tracking-normal text-muted-2">
-              demo: {DEMO_PASSWORD}
-            </span>
+          <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+            Password
           </span>
           <input
             type="password"
@@ -164,48 +151,16 @@ export function SignInPanel({
         </button>
       </form>
 
-      <div className="mt-4 border-t border-border pt-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <KeyRound className="h-3 w-3 text-muted-2" />
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-2">
-              Demo accounts
-            </p>
-          </div>
-          <a
-            href="#how-it-works"
-            className="text-[10px] font-medium text-accent underline-offset-2 hover:underline"
-          >
-            How to use ITAMS →
-          </a>
-        </div>
-        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <button
-              key={account.email}
-              type="button"
-              onClick={() => fillDemoAccount(account)}
-              className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-white px-2 py-1.5 text-left transition hover:border-brand/40 hover:bg-brand/5"
-            >
-              <span className="min-w-0">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[11px] font-medium text-foreground">
-                    {account.name}
-                  </span>
-                  <span className="shrink-0 rounded border border-border bg-surface-raised px-1 py-px text-[8px] font-semibold uppercase tracking-wide text-muted">
-                    {ROLE_LABEL.get(account.role) ?? account.role}
-                  </span>
-                </span>
-                <span className="block truncate text-[9.5px] text-muted-2">{account.email}</span>
-              </span>
-              <ArrowRight className="h-3 w-3 shrink-0 text-muted-2 transition group-hover:text-accent" />
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted-2">
-          Click an account to fill its email and password, then press Sign in. Both demo accounts use
-          the password <span className="font-mono text-foreground">{DEMO_PASSWORD}</span>.
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="text-[10px] leading-relaxed text-muted-2">
+          Accounts are managed by IT leadership in the backend — new users created there can sign in here immediately.
         </p>
+        <a
+          href="#how-it-works"
+          className="shrink-0 text-[10px] font-medium text-accent underline-offset-2 hover:underline"
+        >
+          How to use ITAMS →
+        </a>
       </div>
 
       <a

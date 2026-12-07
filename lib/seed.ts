@@ -1,6 +1,5 @@
 import { prisma } from "./db";
 import { hashPassword } from "./password";
-import { DEMO_PASSWORD } from "./demo-accounts";
 
 let seedPromise: Promise<void> | null = null;
 
@@ -14,26 +13,6 @@ function pick<T>(arr: T[], i: number): T {
   return arr[Math.abs(i) % arr.length];
 }
 
-const STAFF = [
-  ["Adaeze Okafor", "ad a eze.okafor@alphamead.com", 12],
-  ["Ibrahim Suleiman", "ibrahim.suleiman@alphamead.com", 145],
-  ["Ngozi Eze", "ngozi.eze@alphamead.com", 90],
-  ["Kwame Asante", "kwame.asante@alphamead.com", 170],
-  ["Ama Owusu", "ama.owusu@alphamead.com", 210],
-  ["Koffi Yao", "koffi.yao@alphamead.com", 40],
-  ["Awa Diop", "awa.diop@alphamead.com", 260],
-  ["Bola Ajayi", "bola.ajayi@alphamead.com", 110],
-  ["Yusuf Lawal", "yusuf.lawal@alphamead.com", 25],
-  ["Chioma Nnamdi", "chioma.nnamdi@alphamead.com", 300],
-  ["Femi Adebayo", "femi.adebayo@alphamead.com", 60],
-  ["Hauwa Musa", "hauwa.musa@alphamead.com", 200],
-  ["Selorm Agbeko", "selorm.agbeko@alphamead.com", 160],
-  ["Efua Boateng", "efua.boateng@alphamead.com", 130],
-  ["Aya Kouassi", "aya.kouassi@alphamead.com", 280],
-  ["Damilola Ojo", "damilola.ojo@alphamead.com", 5],
-  ["Nneka Obi", "nneka.obi@alphamead.com", 75],
-  ["Sadiq Bello", "sadiq.bello@alphamead.com", 190],
-] as const;
 
 type Tpl = {
   name: string;
@@ -50,7 +29,7 @@ type Tpl = {
 export async function ensureSeed(): Promise<void> {
   if (seedPromise) return seedPromise;
   seedPromise = doSeed()
-    .then(() => ensureDemoExtras())
+    .then(() => ensureBootstrapAndCleanup())
     .catch((err) => {
       seedPromise = null;
       throw err;
@@ -59,20 +38,40 @@ export async function ensureSeed(): Promise<void> {
 }
 
 /**
- * Ensures the friendly demo identity exists and every seeded user has a usable
- * credential. Not memoised: the login route calls it directly so long-running
- * dev processes pick up new password fields without a full restart.
+ * Bootstrap Super Admin — the single initial account. Created from env vars
+ * (ADMIN_EMAIL / ADMIN_NAME / ADMIN_PASSWORD) so no demo credentials ship in
+ * code. Outside production a local fallback password keeps `next dev` usable.
+ * Not memoised: the login route calls it directly.
  */
-export async function ensureAuthAccounts(): Promise<void> {
+export const BOOTSTRAP_ADMIN_ID = "u_admin";
+
+export function bootstrapAdminEmail(): string {
+  return process.env.ADMIN_EMAIL?.trim().toLowerCase() || "admin@alphamead.com";
+}
+
+export function bootstrapAdminName(): string {
+  return process.env.ADMIN_NAME?.trim() || "Super Admin";
+}
+
+function bootstrapAdminPassword(): string {
+  const fromEnv = process.env.ADMIN_PASSWORD;
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV !== "production") return "demo1234";
+  throw new Error(
+    "ADMIN_PASSWORD env var is required to create the bootstrap Super Admin in production.",
+  );
+}
+
+export async function ensureBootstrapAdmin(): Promise<void> {
   await prisma.user.upsert({
-    where: { id: "u_demo" },
+    where: { id: BOOTSTRAP_ADMIN_ID },
     update: {},
     create: {
-      id: "u_demo",
-      name: "Demo Account",
-      email: "demo@alphamead.com",
-      role: "manager",
-      title: "IT Manager — full console",
+      id: BOOTSTRAP_ADMIN_ID,
+      name: bootstrapAdminName(),
+      email: bootstrapAdminEmail(),
+      role: "super_admin",
+      title: "Super Admin — full console",
       avatarHue: 150,
       siteId: "site_hq",
       countryId: "c_ng",
@@ -82,116 +81,94 @@ export async function ensureAuthAccounts(): Promise<void> {
 
   // Raw SQL keeps this compatible with long-running dev processes that still
   // hold a Prisma Client generated before the credential column existed.
-  const missingPasswords = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "User" WHERE "passwordHash" IS NULL
+  const rows = await prisma.$queryRaw<{ passwordHash: string | null }[]>`
+    SELECT "passwordHash" FROM "User" WHERE "id" = ${BOOTSTRAP_ADMIN_ID} LIMIT 1
   `;
-  for (const user of missingPasswords) {
+  if (!rows[0]?.passwordHash) {
     await prisma.$executeRaw`
-      UPDATE "User" SET "passwordHash" = ${hashPassword(DEMO_PASSWORD)} WHERE "id" = ${user.id}
+      UPDATE "User" SET "passwordHash" = ${hashPassword(bootstrapAdminPassword())} WHERE "id" = ${BOOTSTRAP_ADMIN_ID}
     `;
   }
 }
 
+const DEMO_USER_IDS = [
+  "u_demo",
+  "u_manager",
+  "u_engineer",
+  "u_sitelead",
+  "u_finance",
+  "u_custodian",
+  "u_auditor",
+  "u_external",
+  "u_intern",
+  "u_gradtrainee",
+];
+
 /**
- * Additive demo data that must also land on databases seeded before it existed.
- * Safe to run repeatedly: the user is upserted and assets are only assigned once.
+ * One-way cleanup for databases seeded before the admin-only model: removes
+ * every seeded demo account (dependency-safe order — custody/repair/audit
+ * dependants first, asset custodians nulled, audit actor references scrubbed
+ * but history kept) and migrates any remaining legacy role to IT Manager.
+ * Backend-created accounts (cuid ids) are never purged. Safe to run on every
+ * boot: with no demo users left it is a handful of no-op queries.
  */
-async function ensureDemoExtras(): Promise<void> {
-  const external = await prisma.user.upsert({
-    where: { id: "u_external" },
-    update: {},
-    create: {
-      id: "u_external",
-      name: "Daniel Osei",
-      email: "daniel.osei@primeserve.example",
-      role: "external",
-      title: "Facilities Contractor — PrimeServe",
-      avatarHue: 320,
-      siteId: "site_hq",
-      countryId: "c_ng",
-      businessUnitId: "bu_fm",
-    },
+async function ensureBootstrapAndCleanup(): Promise<void> {
+  await ensureBootstrapAdmin();
+
+  const found = await prisma.user.findMany({
+    where: { OR: [{ id: { in: DEMO_USER_IDS } }, { id: { startsWith: "u_staff_" } }] },
+    select: { id: true },
   });
+  const purgeIds = found.map((u) => u.id).filter((id) => id !== BOOTSTRAP_ADMIN_ID);
 
-  // One-way migration: the Head of IT identity moved from the generic manager
-  // role to head_of_it. Only applied while the record still carries the old
-  // value, so later admin edits in the backend are never reverted by seeding.
-  const chidi = await prisma.user.findUnique({ where: { id: "u_manager" } });
-  if (chidi && chidi.role === "manager") {
-    await prisma.user.update({ where: { id: "u_manager" }, data: { role: "head_of_it" } });
-  }
-
-  // One-way migration: generated staff identities used the undefined "staff"
-  // role; normalize them to the defined custodian role so RBAC lookups and
-  // the backend role dropdown behave correctly on pre-existing databases.
-  await prisma.user.updateMany({ where: { role: "staff" }, data: { role: "custodian" } });
-
-  // Workforce identities for the newer backend roles (assignable custodians;
-  // leadership-only sign-in policy means they cannot authenticate).
-  await prisma.user.upsert({
-    where: { id: "u_intern" },
-    update: {},
-    create: {
-      id: "u_intern",
-      name: "Tobi Bakare",
-      email: "tobi.bakare@alphamead.com",
-      role: "intern",
-      title: "IT Intern",
-      avatarHue: 95,
-      siteId: "site_hq",
-      countryId: "c_ng",
-      businessUnitId: "bu_fm",
-    },
-  });
-  await prisma.user.upsert({
-    where: { id: "u_gradtrainee" },
-    update: {},
-    create: {
-      id: "u_gradtrainee",
-      name: "Zainab Sule",
-      email: "zainab.sule@alphamead.com",
-      role: "graduate_trainee",
-      title: "Graduate Trainee — IT",
-      avatarHue: 260,
-      siteId: "site_hq",
-      countryId: "c_ng",
-      businessUnitId: "bu_fm",
-    },
-  });
-
-  await ensureAuthAccounts();
-
-  const held = await prisma.asset.count({ where: { custodianId: external.id } });
-  if (held > 0) return;
-
-  const candidates = await prisma.asset.findMany({
-    where: { status: "In Stock", assetType: "HARDWARE", custodianId: null },
-    orderBy: { tag: "asc" },
-    take: 2,
-  });
-
-  for (const asset of candidates) {
-    await prisma.asset.update({
-      where: { id: asset.id },
-      data: { status: "Assigned", custodianId: external.id },
+  if (purgeIds.length > 0) {
+    await prisma.asset.updateMany({
+      where: { custodianId: { in: purgeIds } },
+      data: { custodianId: null },
     });
-
-    const existing = await prisma.custodyRecord.findFirst({ where: { assetId: asset.id } });
-    if (!existing) {
-      await prisma.custodyRecord.create({
-        data: {
-          assetId: asset.id,
-          toUserId: external.id,
-          type: "HANDOVER",
-          status: "SIGNED",
-          signedById: external.id,
-          signatureData: "data:image/svg+xml;base64,c2lnbmVk",
-          notes: "Contractor equipment handover — digital custody accepted.",
-          signedAt: new Date(),
-        },
-      });
+    await prisma.licenseAssignment.deleteMany({ where: { userId: { in: purgeIds } } });
+    await prisma.custodyRecord.deleteMany({
+      where: {
+        OR: [
+          { toUserId: { in: purgeIds } },
+          { fromUserId: { in: purgeIds } },
+          { signedById: { in: purgeIds } },
+        ],
+      },
+    });
+    await prisma.loanerCheckout.deleteMany({ where: { custodianId: { in: purgeIds } } });
+    await prisma.repairTicket.deleteMany({ where: { openedById: { in: purgeIds } } });
+    const purgeCounts = await prisma.cycleCount.findMany({
+      where: { auditorId: { in: purgeIds } },
+      select: { id: true },
+    });
+    const purgeCountIds = purgeCounts.map((c) => c.id);
+    if (purgeCountIds.length > 0) {
+      await prisma.auditScan.deleteMany({ where: { cycleCountId: { in: purgeCountIds } } });
+      await prisma.variance.deleteMany({ where: { cycleCountId: { in: purgeCountIds } } });
+      await prisma.cycleCount.deleteMany({ where: { id: { in: purgeCountIds } } });
     }
+    await prisma.auditScan.deleteMany({ where: { scannedById: { in: purgeIds } } });
+    await prisma.disposalRequest.deleteMany({
+      where: {
+        OR: [
+          { requestedById: { in: purgeIds } },
+          { itApprovedById: { in: purgeIds } },
+          { financeApprovedById: { in: purgeIds } },
+        ],
+      },
+    });
+    await prisma.auditLog.updateMany({
+      where: { actorId: { in: purgeIds } },
+      data: { actorId: null },
+    });
+    await prisma.user.deleteMany({ where: { id: { in: purgeIds } } });
   }
+
+  await prisma.user.updateMany({
+    where: { role: { notIn: ["super_admin", "head_of_it", "manager"] } },
+    data: { role: "manager" },
+  });
 }
 
 async function doSeed(): Promise<void> {
@@ -215,7 +192,7 @@ async function doSeed(): Promise<void> {
   const buRes = await prisma.businessUnit.create({
     data: { id: "bu_res", code: "RES", name: "Real Estate Solutions" },
   });
-  const buTech = await prisma.businessUnit.create({
+  await prisma.businessUnit.create({
     data: { id: "bu_tech", code: "PTECH", name: "Property Technology" },
   });
   const buHc = await prisma.businessUnit.create({
@@ -244,52 +221,21 @@ async function doSeed(): Promise<void> {
   const siteIds = sites.map((s) => s.id);
   const hq = "site_hq";
 
-  // ---- Demo role identities ------------------------------------------------
-  const demoUsers = [
-    { id: "u_manager", name: "Chidi Okonkwo", email: "chidi.okonkwo@alphamead.com", role: "head_of_it", title: "Head of IT", siteId: hq, hue: 150 },
-    { id: "u_engineer", name: "Amina Bello", email: "amina.bello@alphamead.com", role: "engineer", title: "IT Support & Field Engineer", siteId: hq, hue: 165 },
-    { id: "u_sitelead", name: "Tunde Adeyemi", email: "tunde.adeyemi@alphamead.com", role: "site_lead", title: "Facility Lead — Ikoyi HQ", siteId: hq, hue: 45 },
-    { id: "u_finance", name: "Grace Mensah", email: "grace.mensah@alphamead.com", role: "finance", title: "Procurement & Finance Officer", siteId: "site_accra", hue: 200 },
-    { id: "u_custodian", name: "Emeka Nwosu", email: "emeka.nwosu@alphamead.com", role: "custodian", title: "Facilities Coordinator", siteId: "site_lekki", hue: 280 },
-    { id: "u_auditor", name: "Fatima Yusuf", email: "fatima.yusuf@alphamead.com", role: "auditor", title: "ISO Compliance Auditor", siteId: hq, hue: 20 },
-  ];
-  for (const u of demoUsers) {
-    await prisma.user.create({
-      data: {
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        title: u.title,
-        siteId: u.siteId,
-        countryId: ng.id,
-        businessUnitId: buFm.id,
-        avatarHue: u.hue,
-      },
-    });
-  }
-
-  const staffIds: string[] = [];
-  for (let i = 0; i < STAFF.length; i++) {
-    const [name, email, hue] = STAFF[i];
-    const site = siteIds[i % siteIds.length];
-    const country =
-      site === "site_accra" ? gh.id : site === "site_abidjan" ? ci.id : ng.id;
-    const u = await prisma.user.create({
-      data: {
-        id: `u_staff_${i + 1}`,
-        name,
-        email: email.replace(/\s/g, ""),
-        role: "custodian",
-        title: pick(["Facilities Coordinator", "Property Manager", "Site Supervisor", "Finance Analyst", "Project Engineer", "Clinician Liaison"], i),
-        siteId: site,
-        countryId: country,
-        businessUnitId: pick([buFm.id, buRes.id, buTech.id, buHc.id, buTrain.id, buIntl.id], i),
-        avatarHue: hue,
-      },
-    });
-    staffIds.push(u.id);
-  }
+  // ---- Bootstrap Super Admin (single initial account) ----------------------
+  const ADMIN_ID = "u_admin";
+  await prisma.user.create({
+    data: {
+      id: ADMIN_ID,
+      name: bootstrapAdminName(),
+      email: bootstrapAdminEmail(),
+      role: "super_admin",
+      title: "Super Admin — full console",
+      siteId: hq,
+      countryId: ng.id,
+      businessUnitId: buFm.id,
+      avatarHue: 150,
+    },
+  });
 
   // ---- Categories ----------------------------------------------------------
   const cats: Record<string, string> = {};
@@ -444,16 +390,8 @@ async function doSeed(): Promise<void> {
       const siteMeta = sites.find((s) => s.id.replace(" ", "") === siteId)!;
       const countryId = siteMeta.countryId;
       const businessUnitId = siteMeta.businessUnitId;
-      const siteStaff = staffIds.filter((sid) => {
-        const idx = Number(sid.replace("u_staff_", "")) - 1;
-        return siteIds[idx % siteIds.length] === siteId;
-      });
-      let custodianId: string | null = null;
-      if (status === "Assigned" || status === "Under Repair") {
-        custodianId = siteStaff.length ? pick(siteStaff, seq) : pick(staffIds, seq);
-      }
-      if (seq <= 3 && !software) custodianId = "u_custodian";
-      if (seq > 3 && seq <= 5 && !software) custodianId = "u_engineer";
+      const custodianId: string | null =
+        status === "Assigned" || status === "Under Repair" ? ADMIN_ID : null;
 
       const monthsAgo = (seq * 7 + t * 5) % 34;
       const purchaseDate = new Date(Date.now() - monthsAgo * 30 * DAY);
@@ -567,7 +505,7 @@ async function doSeed(): Promise<void> {
     status: i < 7 ? "IN_REPAIR" : "OPEN",
     vendorId: pick(["v_dell", "v_hp", "v_cisco", "v_fortinet"], i),
     rmaNumber: `RMA-${String(88210 + i)}`,
-    openedById: "u_engineer",
+    openedById: "u_admin",
     cost: 45_000 + i * 12_500,
     currency: "NGN",
     createdAt: daysFromNow(-(5 + i * 2)),
@@ -580,7 +518,7 @@ async function doSeed(): Promise<void> {
   const loanerRows = inStock.slice(0, 4).map((a, i) => ({
     id: `loan_${i + 1}`,
     assetId: a.id,
-    custodianId: pick(["u_custodian", "u_sitelead", "u_engineer"], i),
+    custodianId: pick(["u_admin", "u_admin", "u_admin"], i),
     dueDate: daysFromNow(i === 0 ? -2 : 12 + i * 4),
     returnedAt: null,
     status: "OUT",
@@ -612,7 +550,7 @@ async function doSeed(): Promise<void> {
       seatRows.push({
         id: `seat_${String(seatSeq).padStart(4, "0")}`,
         assetId: lic.id,
-        userId: pick(staffIds, seatSeq + i),
+        userId: ADMIN_ID,
         assignedAt: daysFromNow(-(120 + i * 4)),
         lastActiveAt: daysFromNow(dormant ? -(35 + (i % 40)) : -(i % 6)),
         status: "ACTIVE",
@@ -632,7 +570,7 @@ async function doSeed(): Promise<void> {
       name: "Q4 2025 — Ikoyi HQ Physical Count",
       siteId: hq,
       status: "COMPLETED",
-      auditorId: "u_auditor",
+      auditorId: "u_admin",
       expected: hqAssets.length,
       scanned: hqAssets.length - 3,
       startedAt: daysFromNow(-24),
@@ -645,7 +583,7 @@ async function doSeed(): Promise<void> {
       name: "Q1 2026 — Lekki Pearl Spot Check",
       siteId: "site_lekki",
       status: "IN_PROGRESS",
-      auditorId: "u_sitelead",
+      auditorId: "u_admin",
       expected: lekkiAssets.length,
       scanned: 11,
       startedAt: daysFromNow(-2),
@@ -657,7 +595,7 @@ async function doSeed(): Promise<void> {
       name: "Q1 2026 — Gbagada Healthcare Count",
       siteId: "site_gbagada",
       status: "PLANNED",
-      auditorId: "u_auditor",
+      auditorId: "u_admin",
       expected: gbAssets.length,
       scanned: 0,
     },
@@ -680,7 +618,7 @@ async function doSeed(): Promise<void> {
       assetId: a.id,
       scannedTag: a.tag,
       result: "PRESENT",
-      scannedById: "u_auditor",
+      scannedById: "u_admin",
       offlineSync: i % 4 === 0,
       scannedAt: daysFromNow(-22 + i * 0.1),
     });
@@ -692,7 +630,7 @@ async function doSeed(): Promise<void> {
       assetId: a.id,
       scannedTag: a.tag,
       result: i === 10 ? "MISPLACED" : "PRESENT",
-      scannedById: "u_sitelead",
+      scannedById: "u_admin",
       offlineSync: i > 7,
       scannedAt: daysFromNow(-1 + i * 0.05),
     });
@@ -739,9 +677,9 @@ async function doSeed(): Promise<void> {
         i,
       ),
       status,
-      requestedById: "u_manager",
-      itApprovedById: status !== "PENDING" ? "u_manager" : null,
-      financeApprovedById: status === "COMPLETED" ? "u_finance" : null,
+      requestedById: "u_admin",
+      itApprovedById: status !== "PENDING" ? "u_admin" : null,
+      financeApprovedById: status === "COMPLETED" ? "u_admin" : null,
       certificateName: status === "COMPLETED" ? `Sanitization-Cert-${a.tag}.pdf` : null,
       certificateRef: status === "COMPLETED" ? `NIST800-88-${String(4821 + i)}` : null,
       createdAt: daysFromNow(-(10 + i * 4)),
@@ -826,14 +764,14 @@ async function doSeed(): Promise<void> {
 
   // ---- Audit log -----------------------------------------------------------
   const logDefs: [string, string, string, string, string][] = [
-    ["Asset", assetIds[0], "STATUS_CHANGED", "u_engineer", "In Stock → Assigned"],
-    ["Asset", assetIds[1], "CUSTODY_SIGNED", "u_custodian", "Digital handover accepted"],
-    ["DisposalRequest", "disp_3", "APPROVAL", "u_manager", "IT approval granted"],
-    ["CycleCount", "cc_1", "VARIANCE_FLAGGED", "u_auditor", "3 assets not located"],
-    ["SoftwareLicense", assetIds[140] ?? assetIds[100], "SEAT_ASSIGNED", "u_manager", "M365 E3 seat allocated"],
-    ["Asset", assetIds[2], "REPAIR_OPENED", "u_engineer", "RMA ticket created"],
-    ["Asset", assetIds[4], "TRANSFERRED", "u_manager", "Site transfer: Ikoyi HQ → Lekki Pearl"],
-    ["OffboardingCase", "off_1", "DEVICE_RETURNED", "u_engineer", "Laptop returned, condition Good"],
+    ["Asset", assetIds[0], "STATUS_CHANGED", "u_admin", "In Stock → Assigned"],
+    ["Asset", assetIds[1], "CUSTODY_SIGNED", "u_admin", "Digital handover accepted"],
+    ["DisposalRequest", "disp_3", "APPROVAL", "u_admin", "IT approval granted"],
+    ["CycleCount", "cc_1", "VARIANCE_FLAGGED", "u_admin", "3 assets not located"],
+    ["SoftwareLicense", assetIds[140] ?? assetIds[100], "SEAT_ASSIGNED", "u_admin", "M365 E3 seat allocated"],
+    ["Asset", assetIds[2], "REPAIR_OPENED", "u_admin", "RMA ticket created"],
+    ["Asset", assetIds[4], "TRANSFERRED", "u_admin", "Site transfer: Ikoyi HQ → Lekki Pearl"],
+    ["OffboardingCase", "off_1", "DEVICE_RETURNED", "u_admin", "Laptop returned, condition Good"],
     ["Asset", assetIds[6], "WARRANTY_ALERT", "system", "Warranty expires within 90 days"],
     ["IntegrationConnector", "entra", "SYNC", "system", "Directory sync completed — 0 changes"],
   ];
@@ -843,7 +781,7 @@ async function doSeed(): Promise<void> {
     entityId,
     action,
     actorId: actorId === "system" ? null : actorId,
-    actorName: actorId === "system" ? "System Automation" : demoUsers.find((u) => u.id === actorId)?.name ?? "System",
+    actorName: actorId === "system" ? "System Automation" : bootstrapAdminName(),
     ip: `197.210.${20 + i}.${110 + i}`,
     beforeJson: null,
     afterJson: JSON.stringify({ detail }),

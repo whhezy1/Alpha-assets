@@ -6,7 +6,7 @@
 
 - **Sign in** (`/`) — The entry point, and always the first page you see when the app opens. A branded sign-in screen for IT Manager accounts. Users sign in with a work email and password, and only IT leadership accounts are accepted — other identities are politely refused. Two demo IT Manager accounts fill the form in one click, and a "How to use ITAMS" section below explains the four-step workflow. The Alpha Mead name, logo, and tenant context are visible immediately.
 
-- **API & Backend Showcase** (`/api-docs`, also at the separate `api-alpha-itams.vercel.app` address which redirects here) — A sign-in-first page (modelled on Alpha Mead's CMMS API portal) that shows how the backend works: every HTTP endpoint with copyable curl examples, all server actions grouped by module with the permission each requires, the full database table list with fields and live row counts, and the roles × permissions matrix. It is also the editing surface: a **Users** section to create accounts and edit email/title/role (Head of IT, IT Manager, Intern, Graduate Trainee and the other roles), reset passwords, and activate/deactivate users; and an **Assets checker** that flags likely typos (duplicate/missing serials, malformed MAC/IMEI, inverted dates, status/custodian mismatches) and lets you correct asset information — edits write to the same records as the main web and are audit-logged everywhere. A machine-readable OpenAPI spec is served at `/api/openapi.json`, and `GET /api/health` reports service status (counts included only for leadership sessions). Password hashes and pricing are never shown. Anonymous visitors are redirected to the sign-in page and returned here after signing in as IT leadership.
+- **API & Backend Showcase** (`/api-docs`, also at the separate `api-alpha-itams.vercel.app` address which redirects here) — A sign-in-first page (modelled on Alpha Mead's CMMS API portal) that shows how the backend works: every HTTP endpoint with copyable curl examples, all server actions grouped by module with the permission each requires, the full database table list with fields and live row counts, and the roles × permissions matrix. It is also the editing surface: a **Users** section to create accounts and edit email/title/role (Super Admin, Head of IT or IT Manager — the only three roles, all can sign in), reset passwords, and activate/deactivate users; and an **Assets checker** that flags likely typos (duplicate/missing serials, malformed MAC/IMEI, inverted dates, status/custodian mismatches) and lets you correct asset information — edits write to the same records as the main web and are audit-logged everywhere. A machine-readable OpenAPI spec is served at `/api/openapi.json`, and `GET /api/health` reports service status (counts included only for leadership sessions). Password hashes and pricing are never shown. Anonymous visitors are redirected to the sign-in page and returned here after signing in as IT leadership.
 
 - **Command Center** (`/dashboard`) — The main landing page after sign-in. Shows the health of the entire asset estate at a glance: total assets, assignment and utilisation rates, assets due for renewal, open repairs, missing items, upcoming licence renewals, treatment of disposals, and a live activity feed. Country, business-unit, and site breakdowns make it easy to see where equipment sits.
 
@@ -50,36 +50,27 @@
 
 ## Roles At A Glance
 
-The web console is currently limited to **IT leadership** accounts (Head of IT and IT Manager). Other roles remain in the database so they can be named as custodians, but they cannot sign in:
+The web console is limited to three leadership roles — **Super Admin**, **Head of IT** and **IT Manager** — and all three can sign in. These are the only assignable roles; accounts are created in the backend Users section and can sign in on the main page immediately:
 
-- **Head of IT** — Signs in. Same full authority as IT Manager today: visibility, asset and custody administration, CSV import, disposal approval, reporting, settings, backend user/asset editing, and audit access.
-- **IT Manager** — Signs in. Full visibility, asset and custody administration, CSV import, disposal approval, reporting, settings, backend user/asset editing, and audit access.
-- **Field Engineer** — Day-to-day asset handling across the estate, intake, repairs, custody handovers, and audit scanning.
-- **Site / Facility Lead** — Scoped to their own site: asset visibility, custody actions, repairs, and physical verification for that location only.
-- **Procurement & Finance** — Purchase orders, licence costs, financial reporting, and the Finance side of disposal approval.
-- **Standard Employee (Custodian)** — Sees only the hardware they personally hold and their active software seats; can review their custody records and request repairs.
-- **Compliance Auditor** — Read-only assurance access across assets, custody, audits, reports, and the audit trail, without pricing.
-- **External / Contractor** — Can only track equipment assigned to them and submit repair requests. They do not see pricing, finance data, or the full estate.
-- **Intern** — Supervised junior support identity (cannot sign in today): basic permissions only — view own assets, sign custody handovers, request repairs.
-- **Graduate Trainee** — Supervised junior professional identity (cannot sign in today): Intern basics plus custody read access and assisting with audit/cycle-count scanning.
+- **Super Admin** — Signs in. All 20 permissions including both disposal approvals and user administration (only role that can create or edit Super Admin accounts). The database seeds exactly one bootstrap Super Admin from the `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars.
+- **Head of IT** — Signs in. Full authority short of Super-Admin-only user management: asset/custody administration, CSV import, disposal approval (IT side), reporting, settings, backend editing.
+- **IT Manager** — Signs in. Runs the estate day-to-day with the same operational permissions as Head of IT; manages only IT Manager accounts in the backend.
 
 ## Sign-in
 
 The sign-in page (`/`) has a single path: work email + password.
 
-- Only accounts whose role is **IT Manager** are allowed in. Attempting to sign in as any other role returns a clear message that the console is limited to IT leadership.
+- Only accounts whose role is **Super Admin**, **Head of IT** or **IT Manager** are allowed in — and those are the only roles that exist. Accounts are created in the backend Users section and can sign in here immediately.
 - The role is taken from the account, not chosen at sign-in, so nobody can pick a more powerful role.
 - There is no role switcher in the app. To change account, end the session and sign in again.
 - The public asset tracker at `/track?tag=...` remains open to anyone and shows a sanitized status card (tag, name, category, status, site, custodian, warranty dates) without pricing.
 
-**Demo accounts** — Both use the password `demo1234`. Click a demo account on the sign-in page to fill the form, then press Sign in:
-
-- Demo Account — `demo@alphamead.com` (IT Manager, full console)
-- Chidi Okonkwo — `chidi.okonkwo@alphamead.com` (Head of IT)
+**Bootstrap account** — There are no demo accounts in the database or on this page. A fresh database seeds exactly one Super Admin whose email comes from the `ADMIN_EMAIL` env var (default `admin@alphamead.com`) with the `ADMIN_PASSWORD` env var. Sign in with it once, then create Head of IT / IT Manager accounts in the backend and use those day-to-day.
 
 ## Recent Changes
 
-- **7 December 2026** — The backend showcase gained editing: a **Users** section (create accounts with grouped roles — Head of IT, IT Manager, Intern, Graduate Trainee and more — edit email/title/role, reset passwords, activate/deactivate) and an **Assets checker** that flags likely typos and lets you correct asset information, synced instantly with the main web and audit-logged. Sign-in now accepts Head of IT as well as IT Manager (`SIGN_IN_ROLES` in `lib/rbac.ts`).
+- **7 December 2026** — Moved to **Neon Postgres** (persistent cloud database shared by the main web and backend, so backend-created users sign in on the main page and survive deploys), collapsed all roles to **Super Admin / Head of IT / IT Manager** (all sign in, hierarchy-gated user administration), removed every demo account from the database and the sign-in page, and seeded a single env-configured bootstrap Super Admin.
+- **7 December 2026** — The backend showcase gained editing: a **Users** section (create accounts with the three leadership roles, edit email/title/role, reset passwords, activate/deactivate) and an **Assets checker** that flags likely typos and lets you correct asset information, synced instantly with the main web and audit-logged.
 - **7 December 2026** — Added a sign-in-first **API & Backend Showcase** page (`/api-docs`, reached via the separate `api-alpha-itams.vercel.app` redirect site) in the style of Alpha Mead's CMMS API portal: searchable endpoint catalogue with curl examples, server-action reference with permissions, database tables with fields, and the RBAC matrix. IT Manager sessions additionally see live record counts. Backed by new `GET /api/health` and `GET /api/openapi.json` endpoints, both generated from `lib/api-catalogue.ts`.
 - **7 December 2026** — Replaced the Asset Registry's CSV export with **CSV import**. Upload a file or paste rows, download a template, preview every row with per-row validation, and import in bulk with automatic `AMG-IT-YYYY-XXXX` tags and an audit entry per asset.
 - **7 December 2026** — The console is now **IT Manager only**. Non-manager accounts are refused at sign-in, stale sessions resolve as signed out, and the role switcher has been retired. The public `/track` page is unchanged.
@@ -96,7 +87,7 @@ The sign-in page (`/`) has a single path: work email + password.
 
 ## Quick Guide
 
-- **To explore the system** — Open the sign-in page, click a demo account to fill the form (password `demo1234`), then press Sign in. Both demo accounts are IT Managers.
+- **To explore the system** — Open the sign-in page and sign in with the bootstrap Super Admin (`ADMIN_EMAIL`, default `admin@alphamead.com`, password from `ADMIN_PASSWORD`), then create Head of IT / IT Manager accounts in the backend Users section.
 - **To learn the system** — After signing in, click "How to use ITAMS" in the sidebar (under Help) for module-by-module tutorials, or scroll to "How to use ITAMS" on the sign-in page for a quick start.
 - **To import an inventory** — Open Asset Registry, click **Import CSV**, download the template, then drag in your file. Rows are validated before anything is saved, and bad rows are listed with the reason they were skipped.
 - **To add or change a demo account** — Edit `lib/demo-accounts.ts` for the cards shown on the sign-in page, and `lib/seed.ts` for the matching seeded record and password.

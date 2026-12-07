@@ -154,7 +154,7 @@ export default async function TrackPage({
         )}
 
         <p className="mt-6 text-center text-[10px] text-muted-2">
-          Alpha Mead Group · ITAMS · Demo tracking lookup
+          Alpha Mead Group · ITAMS · Public tracking lookup
         </p>
       </div>
     </div>

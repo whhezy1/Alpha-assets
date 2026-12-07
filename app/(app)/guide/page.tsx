@@ -22,7 +22,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { requireSession } from "@/lib/guard";
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/demo-accounts";
 import { ROLES } from "@/lib/rbac";
 import {
   Badge,
@@ -40,7 +39,7 @@ const QUICK_START = [
   {
     icon: KeyRound,
     title: "Sign in",
-    body: "Use your work email and password. Demo accounts are listed at the bottom of this page.",
+    body: "Use your work email and password. Accounts are created and managed in the backend showcase.",
   },
   {
     icon: LayoutDashboard,
@@ -220,7 +219,7 @@ export default async function GuidePage() {
       <PageHeader
         eyebrow="Help & training"
         title="How to use ITAMS"
-        description="A practical walkthrough of every module, the shortcuts worth memorising, and the demo accounts you can explore with."
+        description="A practical walkthrough of every module, the shortcuts worth memorising, and how sign-in accounts are managed."
         actions={
           <Link href="/dashboard" className={btn.secondary}>
             Back to Command Center
@@ -348,29 +347,25 @@ export default async function GuidePage() {
         </Panel>
 
         <Panel>
-          <SectionTitle title="Demo accounts" hint={`All use the password ${DEMO_PASSWORD}`} />
-          <div className="divide-y divide-border">
-            {DEMO_ACCOUNTS.map((account) => (
-              <div
-                key={account.email}
-                className="flex items-center justify-between gap-3 px-4 py-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-[11.5px] font-medium text-foreground">
-                    {account.name}
-                  </p>
-                  <p className="truncate font-mono text-[10px] text-muted-2">{account.email}</p>
-                </div>
-                <Badge tone="muted" className="shrink-0">
-                  {roleLabel.get(account.role) ?? account.role}
-                </Badge>
-              </div>
-            ))}
+          <SectionTitle title="Sign-in accounts" hint="Managed in the backend Users section" />
+          <div className="space-y-2 px-4 py-3 text-[11.5px] leading-relaxed text-muted">
+            <p>
+              There are no demo accounts. Sign-in is limited to the three leadership roles —{" "}
+              <strong className="text-foreground">Super Admin</strong>,{" "}
+              <strong className="text-foreground">Head of IT</strong> and{" "}
+              <strong className="text-foreground">IT Manager</strong> — and every account is created
+              and maintained in the backend Users section, whose users can sign in here immediately.
+            </p>
+            <p>
+              The database starts with a single bootstrap Super Admin (email from the{" "}
+              <span className="font-mono text-foreground">ADMIN_EMAIL</span> environment variable).
+              Use the backend to create Head of IT and IT Manager accounts, reset passwords, and
+              deactivate accounts that should no longer sign in.
+            </p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
             <p className="text-[10px] leading-relaxed text-muted-2">
-              ITAMS is currently limited to IT Manager accounts. Sign out to switch between the two
-              demo identities.
+              Signed in as {roleLabel.get(session.role.key) ?? session.role.short} ({session.user.email}).
             </p>
             <a
               href="/api/auth/logout"

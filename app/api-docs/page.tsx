@@ -339,8 +339,8 @@ export default async function ApiDocsPage() {
                   ))}
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-muted">
-                  Only <strong className="text-foreground">manager</strong> accounts can sign in today;
-                  the other roles exist as custodian identities and RBAC definitions (see matrix below).
+                  Super Admin, Head of IT and IT Manager accounts can all sign in — these are the
+                  only assignable roles (see matrix below).
                 </p>
               </Panel>
             </div>
@@ -375,7 +375,7 @@ export default async function ApiDocsPage() {
               How to edit users &amp; passwords
             </summary>
             <ol className="list-inside list-decimal space-y-1.5 border-t border-border px-4 py-3 text-[12px] leading-relaxed text-muted">
-              <li>Use <strong className="text-foreground">New user</strong> or a row&apos;s <strong className="text-foreground">Edit</strong> button. The <strong className="text-foreground">Role</strong> dropdown groups roles as Leadership (Head of IT, IT Manager — these can sign in), Operations, and Workforce (Employee, External, <strong className="text-foreground">Intern</strong>, <strong className="text-foreground">Graduate Trainee</strong> — identities only under the leadership-only policy).</li>
+              <li>Use <strong className="text-foreground">New user</strong> or a row&apos;s <strong className="text-foreground">Edit</strong> button. The <strong className="text-foreground">Role</strong> dropdown offers exactly three roles — <strong className="text-foreground">Super Admin</strong>, <strong className="text-foreground">Head of IT</strong> and <strong className="text-foreground">IT Manager</strong> — and all three can sign in on the main page immediately. Hierarchy applies: only a Super Admin can create or edit Super Admin accounts; a Head of IT can manage Head/IT Manager accounts; an IT Manager can only manage IT Manager accounts.</li>
               <li>Fix the email or title, save — duplicate emails are rejected.</li>
               <li>For passwords, use <strong className="text-foreground">Reset password</strong> on the row: type the new password twice (min. 8 characters). The current password is never displayed.</li>
               <li>To lock an account without losing history, use <strong className="text-foreground">Deactivate</strong> — sign-in stops immediately; <strong className="text-foreground">Reactivate</strong> restores it. You can&apos;t deactivate or demote yourself, or the last active leadership account.</li>
@@ -498,9 +498,8 @@ export default async function ApiDocsPage() {
           </h2>
           <p className="mb-5 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
             Defined in <span className="font-mono text-foreground">lib/rbac.ts</span> and enforced
-            on the server for every request. Note: this deployment currently lets only the{" "}
-            <strong className="text-foreground">IT Manager</strong> role sign in — the other roles
-            remain as custodian identities and future-ready RBAC definitions.
+            on the server for every request. All three roles can sign in; user administration
+            additionally follows the hierarchy Super Admin &gt; Head of IT &gt; IT Manager.
           </p>
           <Panel className="overflow-hidden">
             <div className="overflow-x-auto scroll-thin">

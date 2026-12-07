@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { ensureAuthAccounts, ensureSeed } from "@/lib/seed";
+import { ensureBootstrapAdmin, ensureSeed } from "@/lib/seed";
 import { verifyPassword } from "@/lib/password";
 import { ROLE_COOKIE, USER_COOKIE } from "@/lib/session";
 import { safeNextPath } from "@/lib/safe-next";
@@ -36,12 +36,12 @@ export async function POST(req: Request) {
 
   try {
     await ensureSeed();
-    await ensureAuthAccounts();
+    await ensureBootstrapAdmin();
 
     const user = await prisma.user.findFirst({ where: { email } });
     if (!user || !user.active) {
       return NextResponse.json(
-        { ok: false, error: "That email or password is not correct. Try a demo account below." },
+        { ok: false, error: "That email or password is not correct. Check your details and try again." },
         { status: 401 },
       );
     }
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     `;
     if (!verifyPassword(password, rows[0]?.passwordHash ?? null)) {
       return NextResponse.json(
-        { ok: false, error: "That email or password is not correct. Try a demo account below." },
+        { ok: false, error: "That email or password is not correct. Check your details and try again." },
         { status: 401 },
       );
     }
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
         {
           ok: false,
           error:
-            "ITAMS is currently limited to IT Manager accounts. Sign in with an IT leadership account, or use the IT Manager demo account.",
+            "ITAMS is limited to Super Admin, Head of IT and IT Manager accounts. Sign in with a leadership account created in the backend.",
         },
         { status: 403 },
       );

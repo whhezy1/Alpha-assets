@@ -80,7 +80,7 @@ export const HTTP_ENDPOINTS: HttpEndpoint[] = [
     secured: false,
     curl: `curl -i -X POST ${PRODUCTION_BASE_URL}/api/auth/login \\
   -H "Content-Type: application/json" \\
-  -d '{"email":"demo@alphamead.com","password":"demo1234"}'`,
+  -d '{"email":"admin@alphamead.com","password":"<your-password>"}'`,
     responses: [
       "200 { ok: true, redirect: \"/dashboard\", role: \"manager\" } + Set-Cookie",
       "400 missing email or password",
@@ -188,8 +188,8 @@ export const SERVER_ACTIONS: ServerActionEntry[] = [
   { group: "Settings", name: "updateCategory", file: "app/actions/settings.ts", permission: "settings:write", description: "Update an asset category and its depreciation life." },
   { group: "Settings", name: "toggleConnector", file: "app/actions/settings.ts", permission: "settings:write", description: "Enable/disable an integration connector (Entra, Intune, ITSM, ERP, M365)." },
   // Backend admin (users) — used by the Users section on /api-docs
-  { group: "Backend Admin · Users", name: "createUser", file: "app/actions/admin.ts", permission: "settings:write", description: "Create a user account with role and initial password (stored hashed). Leadership roles (Head of IT / IT Manager) can sign in; other roles are assignable identities." },
-  { group: "Backend Admin · Users", name: "updateUser", file: "app/actions/admin.ts", permission: "settings:write", description: "Edit a user's name, title, email or role from the backend page. Guards: cannot demote yourself or the last active leadership account." },
+  { group: "Backend Admin · Users", name: "createUser", file: "app/actions/admin.ts", permission: "settings:write", description: "Create a user account with one of the three leadership roles (Super Admin, Head of IT, IT Manager — all can sign in on the main page immediately) and an initial password (stored hashed). Hierarchy: you can only create roles at or below your own rank." },
+  { group: "Backend Admin · Users", name: "updateUser", file: "app/actions/admin.ts", permission: "settings:write", description: "Edit a user's name, title, email or role from the backend page. Hierarchy-gated (Super Admin > Head of IT > IT Manager); cannot demote yourself or the last active leadership account." },
   { group: "Backend Admin · Users", name: "setUserPassword", file: "app/actions/admin.ts", permission: "settings:write", description: "Set a new password for a user (min. 8 characters, confirmation required). The value is hashed and never logged; audit entry records only that a reset happened." },
   { group: "Backend Admin · Users", name: "setUserActive", file: "app/actions/admin.ts", permission: "settings:write", description: "Activate or deactivate a user account. Deactivation blocks sign-in immediately but preserves custody/audit history (no hard delete)." },
   { group: "Backend Admin · Assets", name: "updateAssetDetails", file: "app/actions/assets.ts", permission: "asset:write", description: "Edit asset details (serial, MAC, IMEI, dates, cost, custodian…) from the backend Assets checker — same core logic as the main web profile editor, with duplicate-serial and MAC/date validation." },
@@ -265,8 +265,8 @@ export function buildOpenApiSpec(baseUrl: string) {
                       type: "object",
                       required: ["email", "password"],
                       properties: {
-                        email: { type: "string", format: "email", example: "demo@alphamead.com" },
-                        password: { type: "string", format: "password", example: "demo1234" },
+                        email: { type: "string", format: "email", example: "admin@alphamead.com" },
+                        password: { type: "string", format: "password", example: "your-password" },
                       },
                     },
                   },

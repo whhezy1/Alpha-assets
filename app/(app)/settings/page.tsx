@@ -228,7 +228,7 @@ export default async function SettingsPage() {
         <SectionTitle
           title="Role permission matrix"
           hint="Server-side RBAC — every action re-checks its required permission"
-          action={<Badge tone="brand">6 roles · {permissionKeys.length} permissions</Badge>}
+          action={<Badge tone="brand">{ROLES.length} roles · {permissionKeys.length} permissions</Badge>}
         />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left">
@@ -238,7 +238,7 @@ export default async function SettingsPage() {
                 {ROLES.map((r) => (
                   <th key={r.key} className="px-3 py-2.5 text-center font-medium">
                     <span className={cn("inline-flex flex-col items-center gap-1", r.key === session.role.key && "text-accent")}>
-                      <Avatar name={r.seedName} hue={r.key === "manager" ? 150 : r.key === "engineer" ? 165 : r.key === "site_lead" ? 45 : r.key === "finance" ? 200 : r.key === "custodian" ? 280 : 20} size={24} />
+                      <Avatar name={r.seedName} hue={r.key === "super_admin" ? 150 : r.key === "head_of_it" ? 35 : 200} size={24} />
                       <span className="whitespace-nowrap">{r.short}</span>
                     </span>
                   </th>

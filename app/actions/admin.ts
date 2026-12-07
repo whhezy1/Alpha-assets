@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireCan, clientIp } from "@/lib/guard";
 import { writeAudit } from "@/lib/audit";
 import { hashPassword } from "@/lib/password";
-import { SIGN_IN_ROLES, ROLE_MAP, type RoleKey } from "@/lib/rbac";
+import { ASSIGNABLE_ROLES, ROLE_MAP, SIGN_IN_ROLES, roleRank, type RoleKey } from "@/lib/rbac";
 
 /**
  * Backend user administration, used by the Users section on /api-docs.
@@ -26,7 +26,31 @@ function str(fd: FormData, key: string): string | null {
 
 function validRole(value: string | null): RoleKey | null {
   if (!value) return null;
-  return ROLE_MAP.has(value as RoleKey) ? (value as RoleKey) : null;
+  return ASSIGNABLE_ROLES.includes(value as RoleKey) ? (value as RoleKey) : null;
+}
+
+/**
+ * Hierarchy guard: an actor may only manage accounts at or below their own
+ * rank, and may only assign roles at or below their rank. Super Admin (3) >
+ * Head of IT (2) > IT Manager (1) — so only a Super Admin can create or edit
+ * Super Admin accounts, and an IT Manager can only manage IT Managers.
+ */
+function canManage(
+  actorRole: string,
+  targetRole: string,
+  newRole?: string,
+): boolean {
+  const actorRank = roleRank(actorRole);
+  if (actorRank < roleRank(targetRole)) return false;
+  if (newRole && actorRank < roleRank(newRole)) return false;
+  return true;
+}
+
+function rankError(actorRole: string, targetRole: string, newRole?: string): string {
+  const actorLabel = ROLE_MAP.get(actorRole as RoleKey)?.label ?? actorRole;
+  const wanted = newRole && roleRank(newRole) > roleRank(targetRole) ? newRole : targetRole;
+  const wantedLabel = ROLE_MAP.get(wanted as RoleKey)?.label ?? wanted;
+  return `Only a ${wantedLabel} or above can manage ${wantedLabel} accounts (you are ${actorLabel}).`;
 }
 
 async function leadershipCount(excludeId?: string): Promise<number> {
@@ -66,7 +90,8 @@ export async function createUser(formData: FormData): Promise<AdminResult> {
   if (!name) return fail("Name is required.");
   if (!emailRaw) return fail("Email is required.");
   const email = emailRaw.toLowerCase();
-  if (!role) return fail("Choose a role.");
+  if (!role) return fail("Choose a role (Super Admin, Head of IT or IT Manager).");
+  if (!canManage(session.user.role, role, role)) return fail(rankError(session.user.role, role, role));
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
     return fail(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
   }
@@ -111,6 +136,9 @@ export async function updateUser(formData: FormData): Promise<AdminResult> {
   if (!user) return fail("User not found.");
 
   const role = validRole(str(formData, "role")) ?? (user.role as RoleKey);
+  if (!canManage(session.user.role, user.role, role)) {
+    return fail(rankError(session.user.role, user.role, role));
+  }
   const wasLeadership = SIGN_IN_ROLES.includes(user.role as RoleKey);
   const staysLeadership = SIGN_IN_ROLES.includes(role);
 
@@ -159,6 +187,7 @@ export async function setUserPassword(formData: FormData): Promise<AdminResult> 
   if (!userId) return fail("Missing user.");
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return fail("User not found.");
+  if (!canManage(session.user.role, user.role)) return fail(rankError(session.user.role, user.role));
 
   const password = formData.get("password");
   const confirm = formData.get("confirm");
@@ -193,6 +222,9 @@ export async function setUserActive(formData: FormData): Promise<AdminResult> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return fail("User not found.");
   if (user.active === active) return { ok: true };
+  if (!canManage(session.user.role, user.role)) {
+    return fail(rankError(session.user.role, user.role));
+  }
 
   if (!active) {
     if (userId === session.user.id) return fail("You cannot deactivate your own account while signed in.");

@@ -36,9 +36,7 @@ export type ManagedUser = {
 };
 
 const ROLE_GROUPS: Array<{ label: string; keys: string[] }> = [
-  { label: "Leadership — can sign in", keys: ["head_of_it", "manager"] },
-  { label: "Operations", keys: ["engineer", "site_lead", "finance", "auditor"] },
-  { label: "Workforce identities", keys: ["custodian", "external", "intern", "graduate_trainee"] },
+  { label: "Leadership — all roles can sign in", keys: ["super_admin", "head_of_it", "manager"] },
 ];
 
 type Dialog =
@@ -110,9 +108,9 @@ export function UserManager({
   const [selectedRoleKey, setSelectedRoleKey] = useState("");
 
   const roleMeta = new Map(roles.map((r) => [r.key, r]));
-  // Defensive: any legacy/unknown stored role (e.g. old "staff" seeds) maps to
-  // the workforce custodian role instead of silently selecting the first option.
-  const effectiveRoleKey = (key: string) => (roleMeta.has(key) ? key : "custodian");
+  // Defensive: any legacy stored role maps to IT Manager instead of silently
+  // selecting the first option (legacy roles are migrated at seed time).
+  const effectiveRoleKey = (key: string) => (roleMeta.has(key) ? key : "manager");
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -24,7 +24,7 @@ const STEPS = [
   {
     icon: KeyRound,
     title: "1. Sign in",
-    body: "Use your Alpha Mead IT Manager work email and password, or click a demo account to fill the form instantly.",
+    body: "Use your Alpha Mead leadership email and password (Super Admin, Head of IT or IT Manager — accounts are created in the backend).",
   },
   {
     icon: Layers,
