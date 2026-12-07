@@ -4,11 +4,11 @@
 
 ### Pages
 
-- **Sign in** (`/`) — The entry point, and always the first page you see when the app opens. A branded sign-in screen with three audience tabs (IT & Operations, Employee, External / Contractor). Users sign in with a work email and password, and the account decides which role and pages they get. A row of demo accounts fills the form in one click, and a "How to use ITAMS" section below explains the four-step workflow and suggests a starting path for each role. The Alpha Mead name, logo, and tenant context are visible immediately.
+- **Sign in** (`/`) — The entry point, and always the first page you see when the app opens. A branded sign-in screen for IT Manager accounts. Users sign in with a work email and password, and only IT leadership accounts are accepted — other identities are politely refused. Two demo IT Manager accounts fill the form in one click, and a "How to use ITAMS" section below explains the four-step workflow. The Alpha Mead name, logo, and tenant context are visible immediately.
 
 - **Command Center** (`/dashboard`) — The main landing page after sign-in. Shows the health of the entire asset estate at a glance: total assets, assignment and utilisation rates, assets due for renewal, open repairs, missing items, upcoming licence renewals, treatment of disposals, and a live activity feed. Country, business-unit, and site breakdowns make it easy to see where equipment sits.
 
-- **Asset Registry** (`/assets`) — The central catalogue of every hardware and software asset. Search, filter, and sort by status, category, country, business unit, site, or custodian. Create new records, open an asset's full profile, and generate a printable QR label for physical tagging. Every asset receives an automatic ID in the form `AMG-IT-YYYY-XXXX`. What you see is scoped to your role: IT leadership, Finance, and auditors see the whole estate, Site Leads see only their own site, and custodians see only the equipment they personally hold.
+- **Asset Registry** (`/assets`) — The central catalogue of every hardware and software asset. Search, filter, and sort by status, category, country, business unit, site, or custodian. Create new records, import an existing inventory from CSV, open an asset's full profile, and generate a printable QR label for physical tagging. Every asset receives an automatic ID in the form `AMG-IT-YYYY-XXXX`. CSV import accepts a drag-and-drop file or pasted rows, checks each row against the seeded categories, sites and custodians, previews the result before saving, and skips bad rows with a clear reason. What you see is scoped to your account: IT leadership sees the whole estate.
 
 - **Asset Profile** (`/assets/[id]`) — The full record for one asset. Shows identity, manufacturer and model, serial number, assignment, site, condition, warranty and purchase dates, lifecycle history, custody history, repair history, and audit events. A record outside your role's scope is not reachable, and financial values only appear for authorised finance and IT leadership roles.
 
@@ -41,15 +41,16 @@
 ### Shared Elements
 
 - **Sidebar navigation** — Grouped by Overview, Inventory & Lifecycle, Compliance, Commercial, People Ops, Administration, and Help. Links are shown or hidden according to the signed-in role, and the current page is highlighted.
-- **Top bar** — Global search and command palette, notification-style alerts, role switcher, current user, site, country, and tenant badge for Alpha Mead Group.
-- **Role switcher** — Change between the demo roles at any time without signing out. The interface and available actions update immediately, and server-side checks still enforce permissions.
+- **Top bar** — Global search and command palette, notification-style alerts, current user, site, country, and tenant badge for Alpha Mead Group.
 - **Mobile layout** — The sidebar collapses into a menu, tables become card-style lists, and forms and scanning workflows remain usable on a phone.
-- **Design system** — Light "Ash Grey & Forest Green" theme: soft ash-grey backgrounds, white cards, subtle grey borders, and Alpha Mead forest green for actions and highlights. Clean sans-serif typography, generous spacing, and subtle motion.
+- **Design system** — Monochrome "Grey & Forest Green" theme: neutral grey backgrounds, white cards, grey borders, and Alpha Mead forest green for actions and highlights. Status colours (red, amber, blue) stay reserved for meaning. Clean sans-serif typography, generous spacing, and subtle motion.
 - **Demo data** — Realistic Alpha Mead countries, business units, sites, staff, assets, purchase orders, custody records, repairs, licences, audits, disposals, onboarding tasks, connectors, and audit events are seeded automatically on first use.
 
 ## Roles At A Glance
 
-- **IT Manager** — Full visibility, asset and custody administration, disposal approval, reporting, settings, and audit access.
+The web console is currently limited to **IT Manager** accounts. Other roles remain in the database so they can be named as custodians, but they cannot sign in:
+
+- **IT Manager** — The only sign-in role today. Full visibility, asset and custody administration, CSV import, disposal approval, reporting, settings, and audit access.
 - **Field Engineer** — Day-to-day asset handling across the estate, intake, repairs, custody handovers, and audit scanning.
 - **Site / Facility Lead** — Scoped to their own site: asset visibility, custody actions, repairs, and physical verification for that location only.
 - **Procurement & Finance** — Purchase orders, licence costs, financial reporting, and the Finance side of disposal approval.
@@ -57,29 +58,25 @@
 - **Compliance Auditor** — Read-only assurance access across assets, custody, audits, reports, and the audit trail, without pricing.
 - **External / Contractor** — Can only track equipment assigned to them and submit repair requests. They do not see pricing, finance data, or the full estate.
 
-## Sign-in Audiences
+## Sign-in
 
-The sign-in page (`/`) presents three audience tabs:
+The sign-in page (`/`) has a single path: work email + password.
 
-- **IT & Operations** — IT leaders, engineers, site leads, finance, and auditors use this path. Work email + password → lands in the full console scoped to that account's role and permissions.
-- **Employee** — Staff use this path. Work email + password → lands in a self-service view showing only the devices assigned to them (custodian scope). From here they can sign custody handovers, request repairs, and view onboarding tasks.
-- **External / Contractor** — Contractors and vendors use this path. Email + password → limited self-scoped view showing only the equipment assigned to them. They may also enter a specific asset tag to see a sanitized status card (tag, name, category, status, site, custodian, warranty dates) without signing in. Pricing and financial fields are deliberately hidden.
+- Only accounts whose role is **IT Manager** are allowed in. Attempting to sign in as any other role returns a clear message that the console is limited to IT leadership.
+- The role is taken from the account, not chosen at sign-in, so nobody can pick a more powerful role.
+- There is no role switcher in the app. To change account, end the session and sign in again.
+- The public asset tracker at `/track?tag=...` remains open to anyone and shows a sanitized status card (tag, name, category, status, site, custodian, warranty dates) without pricing.
 
-Email and password are checked on the server against the seeded accounts. The role is taken from the account, not from the tab, so nobody can pick a more powerful role at sign-in. The role switcher in the top bar remains available for quick demo exploration, and audit logging, RBAC checks, and workflow guards still operate.
-
-**Demo accounts** — Every seeded account uses the password `demo1234`. Click any demo account on the sign-in page to fill the form, then press Sign in:
+**Demo accounts** — Both use the password `demo1234`. Click a demo account on the sign-in page to fill the form, then press Sign in:
 
 - Demo Account — `demo@alphamead.com` (IT Manager, full console)
-- Chidi Okonkwo — `chidi.okonkwo@alphamead.com` (IT Manager)
-- Amina Bello — `amina.bello@alphamead.com` (Field Engineer)
-- Tunde Adeyemi — `tunde.adeyemi@alphamead.com` (Site Lead)
-- Grace Mensah — `grace.mensah@alphamead.com` (Procurement & Finance)
-- Fatima Yusuf — `fatima.yusuf@alphamead.com` (Compliance Auditor)
-- Emeka Nwosu — `emeka.nwosu@alphamead.com` (Employee / Custodian)
-- Daniel Osei — `daniel.osei@primeserve.example` (External Contractor)
+- Chidi Okonkwo — `chidi.okonkwo@alphamead.com` (Head of IT)
 
 ## Recent Changes
 
+- **7 December 2026** — Replaced the Asset Registry's CSV export with **CSV import**. Upload a file or paste rows, download a template, preview every row with per-row validation, and import in bulk with automatic `AMG-IT-YYYY-XXXX` tags and an audit entry per asset.
+- **7 December 2026** — The console is now **IT Manager only**. Non-manager accounts are refused at sign-in, stale sessions resolve as signed out, and the role switcher has been retired. The public `/track` page is unchanged.
+- **7 December 2026** — Applied a consistent monochrome grey + forest green theme to every page, including the Register Asset modal, all dialogs, tables, forms, and the sign-in screen.
 - **7 December 2026** — The app now always opens on the sign-in page instead of jumping into the dashboard. Added real email + password sign-in checked on the server, with a friendly error message for wrong credentials and a loading state while signing in.
 - **7 December 2026** — Added clickable demo accounts to the sign-in page. Every account uses the password `demo1234`, and clicking a card fills the email and password so you can try any role in two clicks.
 - **7 December 2026** — Added a "How to use ITAMS" section to the sign-in page with the four-step workflow and role-specific starting points, plus a full training page (`/guide`) in the sidebar with module tutorials, keyboard shortcuts, demo accounts, and a glossary.
@@ -92,9 +89,10 @@ Email and password are checked on the server against the seeded accounts. The ro
 
 ## Quick Guide
 
-- **To explore the system** — Open the sign-in page, click any demo account to fill the form (password `demo1234`), then press Sign in. Use the role switcher in the top bar to see how the interface changes.
+- **To explore the system** — Open the sign-in page, click a demo account to fill the form (password `demo1234`), then press Sign in. Both demo accounts are IT Managers.
 - **To learn the system** — After signing in, click "How to use ITAMS" in the sidebar (under Help) for module-by-module tutorials, or scroll to "How to use ITAMS" on the sign-in page for a quick start.
-- **To add or change a demo account** — Edit `lib/demo-accounts.ts` for the card shown on the sign-in page, and `lib/seed.ts` for the matching seeded record and password.
+- **To import an inventory** — Open Asset Registry, click **Import CSV**, download the template, then drag in your file. Rows are validated before anything is saved, and bad rows are listed with the reason they were skipped.
+- **To add or change a demo account** — Edit `lib/demo-accounts.ts` for the cards shown on the sign-in page, and `lib/seed.ts` for the matching seeded record and password.
 - **To find an asset** — Go to Asset Registry and search by asset tag, name, serial number, custodian, or site. Open a row to see the full profile.
 - **To hand over equipment** — Go to Custody & Handover, choose the asset and custodian, and capture the signature on screen.
 - **To run a stock check** — Go to Audits, create a cycle count for a site, then scan QR labels with the camera or type tags manually.

@@ -192,7 +192,7 @@ export function AuditLogClient({
           { label: "Entity types", value: entities.length, icon: Database, tone: "text-muted", sub: "Assets, custody, licences…" },
           { label: "Immutability", value: "On", icon: Lock, tone: "text-accent", sub: "No update or delete path" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -310,7 +310,7 @@ export function AuditLogClient({
                 return (
                   <Fragment key={log.id}>
                     <tr
-                      className={cn("cursor-pointer text-[12px] transition hover:bg-white/[0.03]", open && "bg-white/[0.02]")}
+                      className={cn("cursor-pointer text-[12px] transition hover:bg-surface-raised", open && "bg-surface-raised/50")}
                       onClick={() => toggle(log.id)}
                     >
                       <td className="px-2 py-2.5 text-muted-2">
@@ -342,14 +342,14 @@ export function AuditLogClient({
                       </td>
                     </tr>
                     {open && (
-                      <tr className="bg-[#0f100f]">
+                      <tr className="bg-surface-raised">
                         <td colSpan={7} className="px-4 py-3">
                           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                             <div>
                               <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-2">
                                 <Activity className="h-3 w-3" /> Before
                               </p>
-                              <pre className="max-h-52 overflow-auto rounded-lg border border-line bg-black/40 p-3 font-[family-name:var(--font-mono)] text-[10px] leading-relaxed text-muted scroll-thin">
+                              <pre className="max-h-52 overflow-auto rounded-lg border border-line bg-surface-2 p-3 font-[family-name:var(--font-mono)] text-[10px] leading-relaxed text-muted scroll-thin">
                                 {before ?? "No snapshot recorded — this event is additive."}
                               </pre>
                             </div>
@@ -357,7 +357,7 @@ export function AuditLogClient({
                               <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-2">
                                 <Fingerprint className="h-3 w-3" /> After
                               </p>
-                              <pre className="max-h-52 overflow-auto rounded-lg border border-line bg-black/40 p-3 font-[family-name:var(--font-mono)] text-[10px] leading-relaxed text-accent/90 scroll-thin">
+                              <pre className="max-h-52 overflow-auto rounded-lg border border-line bg-surface-2 p-3 font-[family-name:var(--font-mono)] text-[10px] leading-relaxed text-accent/90 scroll-thin">
                                 {after ?? "No snapshot recorded."}
                               </pre>
                             </div>
@@ -411,10 +411,10 @@ export function AuditLogClient({
                 </button>
                 {open && (
                   <div className="mt-2 space-y-2 pl-9">
-                    <pre className="max-h-40 overflow-auto rounded-lg border border-line bg-black/40 p-2 font-[family-name:var(--font-mono)] text-[10px] text-muted">
+                    <pre className="max-h-40 overflow-auto rounded-lg border border-line bg-surface-2 p-2 font-[family-name:var(--font-mono)] text-[10px] text-muted">
                       {before ?? "No before snapshot."}
                     </pre>
-                    <pre className="max-h-40 overflow-auto rounded-lg border border-line bg-black/40 p-2 font-[family-name:var(--font-mono)] text-[10px] text-accent/90">
+                    <pre className="max-h-40 overflow-auto rounded-lg border border-line bg-surface-2 p-2 font-[family-name:var(--font-mono)] text-[10px] text-accent/90">
                       {after ?? "No after snapshot."}
                     </pre>
                     <p className="text-[9px] text-muted-2">

@@ -16,10 +16,14 @@ export type DemoAccount = {
   audience: "it" | "employee" | "external";
 };
 
+/**
+ * ITAMS is currently scoped to IT Manager accounts, so only those identities are
+ * offered on the sign-in screen. Other seeded users still exist as custodians.
+ */
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     role: "manager",
-    name: "Demo Account",
+    name: "IT Manager (demo)",
     title: "IT Manager — full console",
     email: "demo@alphamead.com",
     audience: "it",
@@ -30,48 +34,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     title: "Head of IT",
     email: "chidi.okonkwo@alphamead.com",
     audience: "it",
-  },
-  {
-    role: "engineer",
-    name: "Amina Bello",
-    title: "IT Support & Field Engineer",
-    email: "amina.bello@alphamead.com",
-    audience: "it",
-  },
-  {
-    role: "site_lead",
-    name: "Tunde Adeyemi",
-    title: "Facility Lead — Ikoyi HQ",
-    email: "tunde.adeyemi@alphamead.com",
-    audience: "it",
-  },
-  {
-    role: "finance",
-    name: "Grace Mensah",
-    title: "Procurement & Finance Officer",
-    email: "grace.mensah@alphamead.com",
-    audience: "it",
-  },
-  {
-    role: "auditor",
-    name: "Fatima Yusuf",
-    title: "ISO Compliance Auditor",
-    email: "fatima.yusuf@alphamead.com",
-    audience: "it",
-  },
-  {
-    role: "custodian",
-    name: "Emeka Nwosu",
-    title: "Facilities Coordinator (Employee)",
-    email: "emeka.nwosu@alphamead.com",
-    audience: "employee",
-  },
-  {
-    role: "external",
-    name: "Daniel Osei",
-    title: "Facilities Contractor — PrimeServe",
-    email: "daniel.osei@primeserve.example",
-    audience: "external",
   },
 ];
 

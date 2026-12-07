@@ -262,7 +262,7 @@ export function AuditsClient({
           { label: "Verification rate", value: `${scanRate}%`, sub: "Across all counts", icon: CheckCircle2, tone: scanRate > 90 ? "text-accent" : "text-warning" },
           { label: "Open variances", value: variances.length, sub: "Awaiting investigation", icon: AlertTriangle, tone: variances.length ? "text-danger" : "text-accent" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -287,11 +287,11 @@ export function AuditsClient({
                 onClick={() => setTab(t.key)}
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] transition",
-                  tab === t.key ? "bg-white/[0.08] font-medium text-foreground" : "text-muted hover:bg-white/[0.04]",
+                  tab === t.key ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:bg-surface-raised",
                 )}
               >
                 {t.label}
-                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-white/[0.05] text-muted-2")}>
+                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted-2")}>
                   {t.count}
                 </span>
               </button>
@@ -320,7 +320,7 @@ export function AuditsClient({
                             ? "border-accent/25 bg-accent/10 text-accent"
                             : c.status === "IN_PROGRESS"
                               ? "border-info/25 bg-info/10 text-info"
-                              : "border-line bg-white/[0.03] text-muted",
+                              : "border-line bg-surface-raised text-muted",
                         )}
                       >
                         {c.status === "COMPLETED" ? <CheckCircle2 className="h-4 w-4" /> : <ClipboardCheck className="h-4 w-4" />}
@@ -523,7 +523,7 @@ export function AuditsClient({
                 </div>
               )}
             </div>
-            <div className="overflow-hidden rounded-xl border border-line bg-black">
+            <div className="overflow-hidden rounded-xl border border-line bg-surface-raised">
               <div className="relative aspect-[4/3] w-full">
                 <video ref={videoRef} className={cn("h-full w-full object-cover", !cameraOn && "opacity-30")} muted playsInline />
                 {!cameraOn && (
@@ -547,8 +547,8 @@ export function AuditsClient({
 
       {newOpen && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setNewOpen(false)} />
-          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setNewOpen(false)} />
+          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Compliance</p>
@@ -572,7 +572,7 @@ export function AuditsClient({
                   ))}
                 </select>
               </Field>
-              <p className="rounded-lg border border-line bg-white/[0.02] px-3 py-2 text-[10px] leading-relaxed text-muted-2">
+              <p className="rounded-lg border border-line bg-surface-raised/50 px-3 py-2 text-[10px] leading-relaxed text-muted-2">
                 Expected assets are calculated automatically from the chosen site. Completing the count flags every unscanned asset as a variance.
               </p>
               <div className="flex justify-end gap-2 border-t border-line pt-3">

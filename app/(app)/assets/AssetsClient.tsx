@@ -7,7 +7,7 @@ import { useFormStatus } from "react-dom";
 import {
   Search,
   Plus,
-  Download,
+  Upload,
   ScanLine,
   ChevronRight,
   X,
@@ -22,10 +22,10 @@ import {
 } from "lucide-react";
 import { createAsset } from "@/app/actions/assets";
 import { CATEGORY_KIND_LABEL, CURRENCIES } from "@/lib/constants";
-import { csvEscape, dateShort, money } from "@/lib/format";
+import { dateShort, money } from "@/lib/format";
+import { ImportAssetsModal } from "@/components/ImportAssetsModal";
 import {
   Badge,
-  ConditionBadge,
   Field,
   PageHeader,
   Panel,
@@ -94,6 +94,7 @@ export default function AssetsClient({
 }) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(openNew);
+  const [importOpen, setImportOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [kind, setKind] = useState("all");
@@ -138,53 +139,6 @@ export default function AssetsClient({
     missing: rows.filter((r) => r.status === "Missing/Lost").length,
   };
 
-  function exportCsv() {
-    const header = [
-      "Asset ID",
-      "Name",
-      "Category",
-      "Status",
-      "Condition",
-      "Site",
-      "Country",
-      "Business Unit",
-      "Custodian",
-      "Serial",
-      "Warranty expiry",
-      "Acquisition cost",
-      "Currency",
-    ];
-    const lines = [header.map(csvEscape).join(",")];
-    filtered.forEach((r) => {
-      lines.push(
-        [
-          r.tag,
-          r.name,
-          r.category,
-          r.status,
-          r.condition,
-          r.site,
-          r.country,
-          r.businessUnit,
-          r.custodian ?? "",
-          r.serial ?? "",
-          r.warrantyExpiry ? dateShort(r.warrantyExpiry) : "",
-          canFinance ? (r.acquisitionCost ?? "") : "",
-          canFinance ? (r.currency ?? "") : "",
-        ]
-          .map(csvEscape)
-          .join(","),
-      );
-    });
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `alphamead-assets-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   function closeModal() {
     setModalOpen(false);
     if (openNew) router.replace("/assets");
@@ -200,9 +154,9 @@ export default function AssetsClient({
         description="Every hardware and digital entitlement, mapped to country, business unit, site, and named custodian."
         actions={
           <>
-            {canFinance && (
-              <button type="button" onClick={exportCsv} className={btn.secondary}>
-                <Download /> Export CSV
+            {canWrite && (
+              <button type="button" onClick={() => setImportOpen(true)} className={btn.secondary}>
+                <Upload /> Import CSV
               </button>
             )}
             <Link href="/audits" className={btn.secondary}>
@@ -226,7 +180,7 @@ export default function AssetsClient({
           { label: "Warranty ≤90d", value: stats.warranty, icon: CalendarClock, tone: "text-warning" },
           { label: "Missing/lost", value: stats.missing, icon: AlertTriangle, tone: "text-danger" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2">
+          <div key={s.label} className="rounded-xl border border-border bg-surface-raised/60 px-3 py-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -346,10 +300,10 @@ export default function AssetsClient({
             </thead>
             <tbody className="divide-y divide-line">
               {paged.map((r) => (
-                <tr key={r.id} className="group text-[12px] transition hover:bg-white/[0.025]">
+                <tr key={r.id} className="group text-[12px] transition hover:bg-surface-raised/60">
                   <td className="px-4 py-2.5">
                     <Link href={`/assets/${r.id}`} className="flex items-center gap-2.5">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-surface-raised text-muted">
                         {r.categoryKind === "SOFTWARE" ? (
                           <KeyRound className="h-3.5 w-3.5" />
                         ) : r.categoryKind === "INFRASTRUCTURE" ? (
@@ -437,7 +391,7 @@ export default function AssetsClient({
         {/* Mobile cards */}
         <div className="divide-y divide-line md:hidden">
           {paged.map((r) => (
-            <Link key={r.id} href={`/assets/${r.id}`} className="block p-3 transition hover:bg-white/[0.03]">
+            <Link key={r.id} href={`/assets/${r.id}`} className="block p-3 transition hover:bg-surface-raised/60">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium text-foreground">{r.name}</p>
@@ -468,7 +422,7 @@ export default function AssetsClient({
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="h-7 rounded-md border border-line bg-[#101210] px-1.5 text-[11px]"
+              className="h-7 rounded-md border border-border bg-white px-1.5 text-[11px]"
             >
               {[20, 50, 100].map((n) => (
                 <option key={n} value={n}>
@@ -506,8 +460,8 @@ export default function AssetsClient({
       {/* New asset modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={closeModal} />
-          <div className="relative my-auto w-full max-w-3xl rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={closeModal} />
+          <div className="relative my-auto w-full max-w-3xl rounded-2xl border border-border bg-surface shadow-xl shadow-[#141414]/10">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">New record</p>
@@ -634,7 +588,7 @@ export default function AssetsClient({
                     name="notes"
                     rows={2}
                     placeholder="Anything the next technician should know…"
-                    className="w-full rounded-lg border border-line-strong bg-[#101210] px-3 py-2 text-[13px] text-foreground placeholder:text-muted-2 outline-none focus:border-accent/60"
+                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-[13px] text-foreground placeholder:text-muted-2 outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
                   />
                 </Field>
               </div>
@@ -652,6 +606,13 @@ export default function AssetsClient({
             </form>
           </div>
         </div>
+      )}
+      {importOpen && (
+        <ImportAssetsModal
+          categories={categories}
+          sites={sites}
+          onClose={() => setImportOpen(false)}
+        />
       )}
     </div>
   );

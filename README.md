@@ -2,7 +2,7 @@
 
 IT asset management system for Alpha Mead Group, built on the Ship Studio Next.js starter.
 
-The app opens on the sign-in page. Sign in with a work email and password, or click a demo account to fill the form. After signing in, open **How to use ITAMS** in the sidebar (under Help) for module tutorials.
+The app opens on the sign-in page. Sign in with a work email and password, or click a demo account to fill the form. The console is currently limited to **IT Manager** accounts. After signing in, open **How to use ITAMS** in the sidebar (under Help) for module tutorials.
 
 ## The Starter Template
 
@@ -104,18 +104,18 @@ Vercel mounts deployments read-only, so SQLite cannot be written in place. `lib/
 
 ### Demo accounts
 
-All seeded accounts use the password `demo1234`:
+ITAMS currently accepts **IT Manager** sign-ins only. Both accounts below use the password `demo1234`:
 
 | Account | Email | Role |
 | --- | --- | --- |
 | Demo Account | `demo@alphamead.com` | IT Manager |
 | Chidi Okonkwo | `chidi.okonkwo@alphamead.com` | IT Manager |
-| Amina Bello | `amina.bello@alphamead.com` | Field Engineer |
-| Tunde Adeyemi | `tunde.adeyemi@alphamead.com` | Site Lead |
-| Grace Mensah | `grace.mensah@alphamead.com` | Procurement & Finance |
-| Fatima Yusuf | `fatima.yusuf@alphamead.com` | Compliance Auditor |
-| Emeka Nwosu | `emeka.nwosu@alphamead.com` | Employee / Custodian |
-| Daniel Osei | `daniel.osei@primeserve.example` | External Contractor |
+
+Other seeded users (Field Engineer, Site Lead, Procurement & Finance, Compliance Auditor, Employee, External Contractor) stay in the database as asset custodians for assignment dropdowns, but cannot sign in. The public asset tracker at `/track?tag=...` needs no sign-in.
+
+### Asset registry CSV import
+
+Asset Registry → **Import CSV** accepts a drag-and-drop file or pasted rows. Download the template, then preview every row before importing. Name, Category and Site are required; category, site and custodian are matched by name or email. Asset tags are generated automatically (`AMG-IT-YYYY-XXXX`), and each imported asset writes an audit entry.
 
 ---
 

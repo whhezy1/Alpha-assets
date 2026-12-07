@@ -151,7 +151,7 @@ export function LicensesClient({
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Seat utilisation</span>
             <TrendingUp className="h-3.5 w-3.5 text-brand" />
@@ -159,7 +159,7 @@ export function LicensesClient({
           <p className="mt-1.5 text-[20px] font-semibold leading-none tabular text-foreground">{utilisation}%</p>
           <Progress value={utilisation} tone={utilisation > 90 ? "danger" : utilisation > 80 ? "warning" : "brand"} className="mt-2" />
         </div>
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Seats in use</span>
             <Users className="h-3.5 w-3.5 text-muted-2" />
@@ -170,7 +170,7 @@ export function LicensesClient({
           </p>
           <p className="mt-1 text-[10px] text-muted-2">{totalSeats - usedSeats} unassigned</p>
         </div>
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Dormant &gt; 30d</span>
             <CircleSlash className="h-3.5 w-3.5 text-warning" />
@@ -179,7 +179,7 @@ export function LicensesClient({
           <p className="mt-1 text-[10px] text-muted-2">Reclaim candidates</p>
         </div>
         {canFinance ? (
-          <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">Annual contract value</span>
               <Wallet className="h-3.5 w-3.5 text-brand" />
@@ -188,7 +188,7 @@ export function LicensesClient({
             <p className="mt-1 text-[10px] text-muted-2">Mixed-currency · indicative</p>
           </div>
         ) : (
-          <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">Renewals ≤ 90d</span>
               <CalendarClock className="h-3.5 w-3.5 text-warning" />
@@ -215,7 +215,7 @@ export function LicensesClient({
                   : b.tone === "warning"
                     ? "border-warning/25 bg-warning/[0.07]"
                     : "border-info/25 bg-info/[0.07]"
-                : "border-line bg-white/[0.02]",
+                : "border-line bg-surface-raised/50",
             )}
           >
             <span className="text-[11px] text-muted">
@@ -240,11 +240,11 @@ export function LicensesClient({
                 onClick={() => setTab(t.key)}
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] transition",
-                  tab === t.key ? "bg-white/[0.08] font-medium text-foreground" : "text-muted hover:bg-white/[0.04]",
+                  tab === t.key ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:bg-surface-raised",
                 )}
               >
                 {t.label}
-                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-white/[0.05] text-muted-2")}>
+                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted-2")}>
                   {t.count}
                 </span>
               </button>
@@ -258,7 +258,7 @@ export function LicensesClient({
           )}
           {tab === "seats" && (
             <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted">
-              <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} className="accent-[#00E676]" />
+              <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} className="accent-[#15803D]" />
               Active only
             </label>
           )}
@@ -271,10 +271,10 @@ export function LicensesClient({
               const r = renewalTone(daysUntil(l.renewalDate));
               const over = pct > 100;
               return (
-                <div key={l.id} className="rounded-xl border border-line bg-white/[0.02] p-3">
+                <div key={l.id} className="rounded-xl border border-line bg-surface-raised/50 p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-white/[0.03] text-brand">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-raised text-brand">
                         <KeyRound className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
@@ -340,7 +340,7 @@ export function LicensesClient({
                   {filteredAssignments.map((a) => {
                     const dormantRow = a.status === "ACTIVE" && (daysUntil(a.lastActiveAt) ?? 0) < -30;
                     return (
-                      <tr key={a.id} className="text-[12px] hover:bg-white/[0.02]">
+                      <tr key={a.id} className="text-[12px] hover:bg-surface-raised/50">
                         <td className="px-4 py-2.5 text-foreground">{a.userName}</td>
                         <td className="px-4 py-2.5">
                           <span className="block max-w-[240px] truncate text-muted">{a.licenseName}</span>
@@ -456,8 +456,8 @@ export function LicensesClient({
 
       {assignOpen && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setAssignOpen(false)} />
-          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setAssignOpen(false)} />
+          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Software</p>

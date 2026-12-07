@@ -124,7 +124,7 @@ export default async function OnboardingPage() {
           { label: "Open offboarding", value: openOffboarding, icon: UserMinus, tone: openOffboarding ? "text-warning" : "text-accent", sub: "Exit clearances in flight" },
           { label: "Blocked by gates", value: blocked, icon: AlertTriangle, tone: blocked ? "text-danger" : "text-accent", sub: "Devices or seats outstanding" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -208,7 +208,7 @@ export default async function OnboardingPage() {
                           disabled={!canManageOnboarding}
                           className={cn(
                             "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition",
-                            canManageOnboarding ? "hover:bg-white/[0.04]" : "cursor-default",
+                            canManageOnboarding ? "hover:bg-surface-raised" : "cursor-default",
                             item.done ? "text-muted" : "text-foreground",
                           )}
                         >
@@ -290,7 +290,7 @@ export default async function OnboardingPage() {
                   </div>
 
                   <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg border border-line bg-white/[0.02] px-2.5 py-2">
+                    <div className="rounded-lg border border-line bg-surface-raised/50 px-2.5 py-2">
                       <div className="flex items-center justify-between text-[10px]">
                         <span className="flex items-center gap-1 text-muted">
                           <Laptop className="h-3 w-3" /> Devices returned
@@ -320,7 +320,7 @@ export default async function OnboardingPage() {
                       )}
                     </div>
 
-                    <div className="rounded-lg border border-line bg-white/[0.02] px-2.5 py-2">
+                    <div className="rounded-lg border border-line bg-surface-raised/50 px-2.5 py-2">
                       <div className="flex items-center justify-between text-[10px]">
                         <span className="flex items-center gap-1 text-muted">
                           <KeyRound className="h-3 w-3" /> Seats reclaimed
@@ -394,7 +394,7 @@ export default async function OnboardingPage() {
           { icon: ShieldCheck, title: "No clearance without gates", body: "Offboarding cannot be marked cleared while a laptop or licence seat is outstanding." },
           { icon: KeyRound, title: "Licence recovery", body: "Reclaimed seats return to the pool immediately and reduce renewal true-up exposure." },
         ].map((c) => (
-          <div key={c.title} className="rounded-xl border border-line bg-white/[0.02] p-3">
+          <div key={c.title} className="rounded-xl border border-line bg-surface-raised/50 p-3">
             <c.icon className="mb-2 h-4 w-4 text-brand" />
             <p className="text-[12px] font-medium text-foreground">{c.title}</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">{c.body}</p>

@@ -198,7 +198,7 @@ export function CustodyClient({
           { label: "Awaiting my signature", value: myPending.length, tone: myPending.length ? ("danger" as const) : ("neutral" as const), icon: PenLine },
           { label: "Signed records", value: returns.length, tone: "info" as const, icon: CheckCircle2 },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className="h-3.5 w-3.5 text-muted-2" />
@@ -219,12 +219,12 @@ export function CustodyClient({
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] transition",
                   tab === t.key
-                    ? "bg-white/[0.08] font-medium text-foreground"
-                    : "text-muted hover:bg-white/[0.04] hover:text-foreground",
+                    ? "bg-surface-2 font-medium text-foreground"
+                    : "text-muted hover:bg-surface-raised hover:text-foreground",
                 )}
               >
                 {t.label}
-                <span className={cn("rounded px-1.5 py-0.5 text-[10px] tabular", tab === t.key ? "bg-accent/15 text-accent" : "bg-white/[0.05] text-muted-2")}>
+                <span className={cn("rounded px-1.5 py-0.5 text-[10px] tabular", tab === t.key ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted-2")}>
                   {t.count}
                 </span>
               </button>
@@ -307,7 +307,7 @@ export function CustodyClient({
                 </thead>
                 <tbody className="divide-y divide-line">
                   {filteredActive.map((row) => (
-                    <tr key={row.id} className="text-[12px] hover:bg-white/[0.02]">
+                    <tr key={row.id} className="text-[12px] hover:bg-surface-raised/50">
                       <td className="px-4 py-2.5">
                         <Link href={`/assets/${row.id}`} className="font-medium text-foreground hover:text-accent">
                           {row.name}
@@ -338,7 +338,7 @@ export function CustodyClient({
                             </summary>
                             <form
                               action={returnAsset}
-                              className="absolute right-0 z-20 mt-1 w-56 space-y-2 rounded-xl border border-line-strong bg-[#1b1d1b] p-3 text-left shadow-2xl"
+                              className="absolute right-0 z-20 mt-1 w-56 space-y-2 rounded-xl border border-line-strong bg-surface p-3 text-left shadow-2xl"
                             >
                               <input type="hidden" name="assetId" value={row.id} />
                               <Field label="Condition on return">
@@ -403,7 +403,7 @@ export function CustodyClient({
           <div className="divide-y divide-line">
             {returns.map((row) => (
               <div key={row.id} className="flex items-start gap-3 px-4 py-3">
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-white/[0.03] text-brand">
+                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-raised text-brand">
                   <CheckCircle2 className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -437,8 +437,8 @@ export function CustodyClient({
       {/* New handover modal */}
       {newOpen && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setNewOpen(false)} />
-          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setNewOpen(false)} />
+          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Custody</p>
@@ -493,8 +493,8 @@ export function CustodyClient({
       {/* Signature modal */}
       {signing && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setSigning(null)} />
-          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setSigning(null)} />
+          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Digital signature</p>
@@ -512,7 +512,7 @@ export function CustodyClient({
               <input type="hidden" name="custodyId" value={signing.id} />
               <input type="hidden" name="signatureData" ref={signatureRef} defaultValue="" />
               <input type="hidden" name="signedName" value={signedName} />
-              <div className="rounded-lg border border-line bg-white/[0.02] p-3">
+              <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
                 <p className="text-[12px] font-medium text-foreground">{signing.assetName}</p>
                 <p className="font-[family-name:var(--font-mono)] text-[10px] text-muted-2">{signing.tag}</p>
                 <p className="mt-1 text-[11px] text-muted">

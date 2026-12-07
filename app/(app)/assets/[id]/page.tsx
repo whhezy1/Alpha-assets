@@ -124,7 +124,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
 
       <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex items-start gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-line bg-white/[0.03] text-accent">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-line bg-surface-raised text-accent">
             <Icon className="h-6 w-6" />
           </span>
           <div className="min-w-0">
@@ -242,7 +242,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                             ? "border-accent/40 bg-accent/10 text-accent"
                             : passed
                               ? "border-brand/25 bg-brand/10 text-brand"
-                              : "border-line bg-white/[0.02] text-muted-2",
+                              : "border-line bg-surface-raised/50 text-muted-2",
                         )}
                       >
                         {state}
@@ -254,7 +254,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               </div>
 
               {canWrite && allowed.length > 0 ? (
-                <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-line bg-white/[0.02] p-3">
+                <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface-raised/50 p-3">
                   {allowed.map((target) => (
                     <form key={target} action={transitionAsset} className="flex items-end gap-2">
                       <input type="hidden" name="assetId" value={asset.id} />
@@ -324,7 +324,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
             <div className="divide-y divide-line">
               {asset.custody.map((c) => (
                 <div key={c.id} className="flex items-start gap-3 px-4 py-3">
-                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                     <History className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -348,7 +348,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               )}
             </div>
             {canCustody && (
-              <form action={createHandover} className="flex flex-wrap items-end gap-2 border-t border-line bg-white/[0.02] p-3">
+              <form action={createHandover} className="flex flex-wrap items-end gap-2 border-t border-line bg-surface-raised/50 p-3">
                 <input type="hidden" name="assetId" value={asset.id} />
                 <Field label="Assign / transfer to" className="min-w-[200px] flex-1">
                   <select name="toUserId" required className={selectClass}>
@@ -376,7 +376,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
             <div className="divide-y divide-line">
               {asset.repairs.map((r) => (
                 <div key={r.id} className="flex items-start gap-3 px-4 py-3">
-                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                     <Wrench className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -414,7 +414,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               <div className="divide-y divide-line">
                 {asset.licenseSeats.slice(0, 8).map((s) => (
                   <div key={s.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="grid h-7 w-7 place-items-center rounded-full border border-line bg-white/[0.03] text-[9px] font-semibold text-muted">
+                    <span className="grid h-7 w-7 place-items-center rounded-full border border-line bg-surface-raised text-[9px] font-semibold text-muted">
                       {s.user.name.slice(0, 2).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -583,7 +583,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
             </Panel>
           )}
 
-          <div className="rounded-xl border border-line bg-white/[0.02] p-3 text-[10px] leading-relaxed text-muted-2">
+          <div className="rounded-xl border border-line bg-surface-raised/50 p-3 text-[10px] leading-relaxed text-muted-2">
             <p className="flex items-center gap-1.5 text-muted">
               <ShieldCheck className="h-3.5 w-3.5 text-brand" /> Data protection
             </p>

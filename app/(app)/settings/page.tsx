@@ -87,7 +87,7 @@ export default async function SettingsPage() {
           { label: "Countries", value: countries.length, icon: Globe2, tone: "text-brand", sub: `${businessUnits.length} business units` },
           { label: "Registered users", value: userCount, icon: Users, tone: "text-muted", sub: `${sites.length} sites mapped` },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -122,7 +122,7 @@ export default async function SettingsPage() {
               if (!rows.length) return null;
               return (
                 <div key={kind}>
-                  <div className="flex items-center gap-2 bg-white/[0.02] px-4 py-2">
+                  <div className="flex items-center gap-2 bg-surface-raised/50 px-4 py-2">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">
                       {CATEGORY_KIND_LABEL[kind] ?? kind}
                     </span>
@@ -187,7 +187,7 @@ export default async function SettingsPage() {
                       "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border",
                       c.status === "CONNECTED"
                         ? "border-accent/25 bg-accent/10 text-accent"
-                        : "border-line bg-white/[0.03] text-muted",
+                        : "border-line bg-surface-raised text-muted",
                     )}
                   >
                     <Plug className="h-4 w-4" />
@@ -234,7 +234,7 @@ export default async function SettingsPage() {
           <table className="w-full min-w-[860px] text-left">
             <thead>
               <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted-2">
-                <th className="sticky left-0 bg-[#1a1c1a] px-4 py-2.5 font-medium">Permission</th>
+                <th className="sticky left-0 bg-surface-raised px-4 py-2.5 font-medium">Permission</th>
                 {ROLES.map((r) => (
                   <th key={r.key} className="px-3 py-2.5 text-center font-medium">
                     <span className={cn("inline-flex flex-col items-center gap-1", r.key === session.role.key && "text-accent")}>
@@ -247,8 +247,8 @@ export default async function SettingsPage() {
             </thead>
             <tbody className="divide-y divide-line">
               {permissionKeys.map((permission) => (
-                <tr key={permission} className="text-[11px] hover:bg-white/[0.02]">
-                  <td className="sticky left-0 bg-[#181a18] px-4 py-2 text-muted">
+                <tr key={permission} className="text-[11px] hover:bg-surface-raised/50">
+                  <td className="sticky left-0 bg-surface-raised px-4 py-2 text-muted">
                     <span className="font-[family-name:var(--font-mono)] text-[10px] text-muted-2">{permission}</span>
                     <span className="ml-2">{PERMISSION_LABELS[permission]}</span>
                   </td>
@@ -284,7 +284,7 @@ export default async function SettingsPage() {
               { icon: Trash2, label: "Audit retention", value: "7 years (append-only)", detail: "No update or delete path; suitable for ISO evidence." },
             ].map((row) => (
               <div key={row.label} className="flex items-start gap-3 px-4 py-2.5">
-                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                   <row.icon className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">

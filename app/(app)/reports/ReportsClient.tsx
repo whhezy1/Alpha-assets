@@ -192,7 +192,7 @@ export function ReportsClient({
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Acquisition TCO</span>
             <Wallet className="h-3.5 w-3.5 text-brand" />
@@ -206,7 +206,7 @@ export function ReportsClient({
           )}
           <p className="mt-1 text-[10px] text-muted-2">{totals.assets} assets across 3 countries</p>
         </div>
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Current book value</span>
             <TrendingDown className="h-3.5 w-3.5 text-info" />
@@ -220,7 +220,7 @@ export function ReportsClient({
           )}
           <p className="mt-1 text-[10px] text-muted-2">{totals.depreciationPct}% written down</p>
         </div>
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Annual depreciation</span>
             <CalendarClock className="h-3.5 w-3.5 text-warning" />
@@ -234,7 +234,7 @@ export function ReportsClient({
           )}
           <p className="mt-1 text-[10px] text-muted-2">Straight-line by category life</p>
         </div>
-        <div className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+        <div className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-muted-2">Compliance score</span>
             <ShieldCheck className="h-3.5 w-3.5 text-accent" />
@@ -248,7 +248,7 @@ export function ReportsClient({
         </div>
       </div>
 
-      <div className="no-print mb-4 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-white/[0.02] p-1">
+      <div className="no-print mb-4 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface-raised/50 p-1">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -257,8 +257,8 @@ export function ReportsClient({
             className={cn(
               "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12px] transition sm:flex-none",
               tab === t.key
-                ? "bg-white/[0.08] font-medium text-foreground"
-                : "text-muted hover:bg-white/[0.04] hover:text-foreground",
+                ? "bg-surface-2 font-medium text-foreground"
+                : "text-muted hover:bg-surface-raised hover:text-foreground",
             )}
           >
             <t.icon className={cn("h-3.5 w-3.5", tab === t.key ? "text-accent" : "text-muted-2")} />
@@ -292,7 +292,7 @@ export function ReportsClient({
                   </thead>
                   <tbody className="divide-y divide-line">
                     {byCategory.map((r) => (
-                      <tr key={r.key} className="text-[12px] hover:bg-white/[0.02]">
+                      <tr key={r.key} className="text-[12px] hover:bg-surface-raised/50">
                         <td className="px-4 py-2.5 font-medium text-foreground">{r.label}</td>
                         <td className="px-4 py-2.5 text-muted">{r.sub}</td>
                         <td className="px-4 py-2.5 text-right tabular text-muted">{r.count}</td>
@@ -329,7 +329,7 @@ export function ReportsClient({
               <div className="divide-y divide-line">
                 {bySite.map((r) => (
                   <div key={r.key} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                       <Building2 className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -353,7 +353,7 @@ export function ReportsClient({
               <div className="divide-y divide-line">
                 {byBu.map((r) => (
                   <div key={r.key} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                       <Layers className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -373,7 +373,7 @@ export function ReportsClient({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {byCountry.map((c) => (
-              <div key={c.key} className="rounded-xl border border-line bg-white/[0.02] p-3">
+              <div key={c.key} className="rounded-xl border border-line bg-surface-raised/50 p-3">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-[11px] text-muted">
                     <Globe2 className="h-3.5 w-3.5 text-brand" /> {c.label}
@@ -416,7 +416,7 @@ export function ReportsClient({
                   </thead>
                   <tbody className="divide-y divide-line">
                     {byCategory.map((r) => (
-                      <tr key={r.key} className="text-[12px] hover:bg-white/[0.02]">
+                      <tr key={r.key} className="text-[12px] hover:bg-surface-raised/50">
                         <td className="px-4 py-2.5">
                           <p className="font-medium text-foreground">{r.label}</p>
                           <p className="text-[10px] text-muted-2">{r.sub}</p>
@@ -484,7 +484,7 @@ export function ReportsClient({
             <Panel>
               <SectionTitle title="Refresh & renewal exposure" hint="Next 90 days" />
               <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-                <div className="rounded-lg border border-line bg-white/[0.02] p-3">
+                <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-wider text-muted-2">Warranties expiring</span>
                     <AlertTriangle className="h-3.5 w-3.5 text-warning" />
@@ -492,7 +492,7 @@ export function ReportsClient({
                   <p className="mt-1.5 text-[20px] font-semibold tabular text-foreground">{compliance.warrantyExpiring}</p>
                   <p className="text-[10px] text-muted-2">of {compliance.warrantyTotal} hardware units</p>
                 </div>
-                <div className="rounded-lg border border-line bg-white/[0.02] p-3">
+                <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-wider text-muted-2">Licence renewals</span>
                     <KeyRound className="h-3.5 w-3.5 text-info" />
@@ -502,7 +502,7 @@ export function ReportsClient({
                     {canFinance ? `${compliance.renewalExposure} exposure` : "within 90 days"}
                   </p>
                 </div>
-                <div className="rounded-lg border border-line bg-white/[0.02] p-3">
+                <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-wider text-muted-2">Depreciated share</span>
                     <TrendingDown className="h-3.5 w-3.5 text-brand" />
@@ -510,7 +510,7 @@ export function ReportsClient({
                   <p className="mt-1.5 text-[20px] font-semibold tabular text-foreground">{totals.depreciationPct}%</p>
                   <p className="text-[10px] text-muted-2">of original acquisition cost</p>
                 </div>
-                <div className="rounded-lg border border-line bg-white/[0.02] p-3">
+                <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-wider text-muted-2">Export formats</span>
                     <Download className="h-3.5 w-3.5 text-muted-2" />
@@ -537,13 +537,13 @@ export function ReportsClient({
               <div className="mt-4 flex items-center gap-4">
                 <div className="relative grid h-24 w-24 place-items-center">
                   <svg viewBox="0 0 100 100" className="h-24 w-24 -rotate-90">
-                    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="9" />
+                    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(20,20,20,0.08)" strokeWidth="9" />
                     <circle
                       cx="50"
                       cy="50"
                       r="42"
                       fill="none"
-                      stroke="#00E676"
+                      stroke="#15803D"
                       strokeWidth="9"
                       strokeLinecap="round"
                       strokeDasharray={`${(compliance.score / 100) * 264} 264`}
@@ -617,7 +617,7 @@ export function ReportsClient({
                   icon: Boxes,
                 },
               ].map((m) => (
-                <div key={m.label} className="rounded-xl border border-line bg-white/[0.02] p-3">
+                <div key={m.label} className="rounded-xl border border-line bg-surface-raised/50 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-wider text-muted-2">{m.label}</span>
                     <m.icon className={cn("h-3.5 w-3.5", m.tone)} />
@@ -643,7 +643,7 @@ export function ReportsClient({
                       "grid h-8 w-8 shrink-0 place-items-center rounded-lg border",
                       c.status === "CONNECTED"
                         ? "border-accent/25 bg-accent/10 text-accent"
-                        : "border-line bg-white/[0.03] text-muted",
+                        : "border-line bg-surface-raised text-muted",
                     )}
                   >
                     <RefreshCw className="h-4 w-4" />

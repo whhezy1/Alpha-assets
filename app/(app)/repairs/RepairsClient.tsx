@@ -135,7 +135,7 @@ export function RepairsClient({
           { label: "Loaners out", value: out.length, icon: Truck, tone: "text-info", sub: `${stock.length} units in pool` },
           { label: "Overdue loaners", value: overdue.length, icon: AlertTriangle, tone: overdue.length ? "text-danger" : "text-muted", sub: "Past agreed return date" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -159,11 +159,11 @@ export function RepairsClient({
                 onClick={() => setTab(t.key)}
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] transition",
-                  tab === t.key ? "bg-white/[0.08] font-medium text-foreground" : "text-muted hover:bg-white/[0.04]",
+                  tab === t.key ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:bg-surface-raised",
                 )}
               >
                 {t.label}
-                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-white/[0.05] text-muted-2")}>
+                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted-2")}>
                   {t.count}
                 </span>
               </button>
@@ -198,7 +198,7 @@ export function RepairsClient({
                           ? "border-accent/25 bg-accent/10 text-accent"
                           : t.status === "IN_REPAIR"
                             ? "border-warning/25 bg-warning/10 text-warning"
-                            : "border-line bg-white/[0.03] text-muted",
+                            : "border-line bg-surface-raised text-muted",
                       )}
                     >
                       {t.status === "RESOLVED" ? <CheckCircle2 className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
@@ -293,7 +293,7 @@ export function RepairsClient({
           { icon: CalendarClock, title: "Loaner due alerts", body: "Overdue units surface on the command center until checked in." },
           { icon: CheckCircle2, title: "State integrity", body: "Opening or resolving a repair moves the asset between Under Repair, Assigned, and In Stock automatically." },
         ].map((c) => (
-          <div key={c.title} className="rounded-xl border border-line bg-white/[0.02] p-3">
+          <div key={c.title} className="rounded-xl border border-line bg-surface-raised/50 p-3">
             <c.icon className="mb-2 h-4 w-4 text-brand" />
             <p className="text-[12px] font-medium text-foreground">{c.title}</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">{c.body}</p>
@@ -303,8 +303,8 @@ export function RepairsClient({
 
       {newTicket && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setNewTicket(false)} />
-          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setNewTicket(false)} />
+          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Service desk</p>
@@ -374,8 +374,8 @@ export function RepairsClient({
 
       {newLoaner && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setNewLoaner(false)} />
-          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setNewLoaner(false)} />
+          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Continuity</p>

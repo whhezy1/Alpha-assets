@@ -117,7 +117,7 @@ export default async function TrackPage({
         )}
 
         {asset && (
-          <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-[#141614]/90 shadow-2xl backdrop-blur">
+          <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface/95 shadow-2xl backdrop-blur">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-4">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 font-mono text-[11px] text-muted-2">
@@ -148,7 +148,7 @@ export default async function TrackPage({
               />
             </div>
 
-            <div className="border-t border-line bg-white/[0.02] px-4 py-3">
+            <div className="border-t border-line bg-surface-raised/50 px-4 py-3">
               <p className="text-[11px] leading-relaxed text-muted-2">
                 This public view never shows purchase price, TCO, or licence cost. Sign in
                 as the assigned custodian to see custody history and raise a service request.

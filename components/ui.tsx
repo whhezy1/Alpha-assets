@@ -8,12 +8,12 @@ export function cn(...values: Array<string | false | null | undefined>): string 
 type Tone = "neutral" | "brand" | "info" | "warning" | "danger" | "muted";
 
 const toneMap: Record<Tone, string> = {
-  neutral: "border-white/10 bg-white/[0.06] text-foreground/90",
+  neutral: "border-border bg-surface-raised text-foreground",
   brand: "border-accent/25 bg-accent/10 text-accent",
   info: "border-info/25 bg-info/10 text-info",
   warning: "border-warning/25 bg-warning/10 text-warning",
   danger: "border-danger/25 bg-danger/10 text-danger",
-  muted: "border-white/8 bg-white/[0.03] text-muted",
+  muted: "border-border bg-surface-raised/70 text-muted",
 };
 
 export function Badge({
@@ -136,7 +136,7 @@ export function StatCard({
         style={{
           background:
             accentColor ??
-            "linear-gradient(90deg, transparent, rgba(0,230,118,0.55), transparent)",
+            "linear-gradient(90deg, transparent, rgba(21,128,61,0.45), transparent)",
         }}
       />
       <div className="flex items-start justify-between gap-3">
@@ -180,14 +180,14 @@ export function Avatar({
   return (
     <span
       className={cn(
-        "inline-grid shrink-0 place-items-center rounded-full border border-white/10 font-semibold text-foreground",
+        "inline-grid shrink-0 place-items-center rounded-full border border-border font-semibold text-foreground",
         className,
       )}
       style={{
         width: size,
         height: size,
         fontSize: size * 0.36,
-        background: `linear-gradient(145deg, hsl(${hue} 45% 22%), hsl(${hue} 40% 12%))`,
+        background: `linear-gradient(145deg, hsl(${hue} 32% 92%), hsl(${hue} 30% 84%))`,
       }}
     >
       {letters}
@@ -212,7 +212,7 @@ export function Progress({
     info: "bg-info",
   };
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]", className)}>
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-2", className)}>
       <div
         className={cn("h-full rounded-full transition-all", colors[tone])}
         style={{ width: `${clamped}%` }}
@@ -235,7 +235,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
       {icon && (
-        <span className="mb-4 grid h-12 w-12 place-items-center rounded-xl border border-line bg-white/[0.03] text-muted [&>svg]:h-5 [&>svg]:w-5">
+        <span className="mb-4 grid h-12 w-12 place-items-center rounded-xl border border-border bg-surface-raised text-muted [&>svg]:h-5 [&>svg]:w-5">
           {icon}
         </span>
       )}
@@ -248,15 +248,15 @@ export function EmptyState({
 
 export const btn = {
   primary:
-    "inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-[#04140b] transition hover:bg-[#2bffa0] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4",
+    "inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4",
   secondary:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-white/[0.04] px-3.5 py-2 text-[13px] font-medium text-foreground transition hover:border-white/25 hover:bg-white/[0.07] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4",
+    "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-3.5 py-2 text-[13px] font-medium text-foreground transition hover:border-line-strong hover:bg-surface-raised active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4",
   ghost:
-    "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-muted transition hover:bg-white/[0.05] hover:text-foreground [&>svg]:h-4 [&>svg]:w-4",
+    "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-muted transition hover:bg-surface-raised hover:text-foreground [&>svg]:h-4 [&>svg]:w-4",
   danger:
     "inline-flex items-center justify-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2 text-[13px] font-semibold text-danger transition hover:bg-danger/20 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4",
   small:
-    "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-strong bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:bg-white/[0.08] [&>svg]:h-3.5 [&>svg]:w-3.5",
+    "inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:bg-surface-raised [&>svg]:h-3.5 [&>svg]:w-3.5",
 };
 
 export const inputClass =
@@ -312,7 +312,7 @@ export function SectionTitle({
 
 export function KeyHint({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded border border-line-strong bg-white/[0.04] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-muted">
+    <kbd className="rounded border border-border bg-surface-raised px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-muted">
       {children}
     </kbd>
   );

@@ -25,13 +25,11 @@ import {
   Command,
   ShieldCheck,
   Building2,
-  Check,
   BookOpen,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, cn } from "./ui";
-import { ROLES } from "@/lib/rbac";
 import { NAV_GROUPS, visibleItems, type NavItem } from "@/lib/nav";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -97,8 +95,8 @@ function NavList({
                     className={cn(
                       "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition",
                       active
-                        ? "bg-white/[0.07] font-medium text-foreground"
-                        : "text-muted hover:bg-white/[0.04] hover:text-foreground",
+                        ? "bg-surface-2 font-medium text-foreground"
+                        : "text-muted hover:bg-surface-raised hover:text-foreground",
                     )}
                   >
                     {active && (
@@ -143,7 +141,6 @@ export function AppShell({
 
   const items = useMemo(() => visibleItems(permissions, roleKey), [permissions, roleKey]);
   const flag = FLAGS[user.countryCode ?? "NG"] ?? "🌍";
-  const next = encodeURIComponent(pathname || "/dashboard");
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -227,37 +224,21 @@ export function AppShell({
               <p className="truncate text-[10px] text-muted">ISO 9001:2015 · 27001-aligned</p>
             </div>
           </div>
-          <details className="group relative">
-            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 py-1.5 hover:bg-surface">
+          <div className="rounded-xl border border-border bg-surface p-2">
+            <div className="flex items-center gap-2">
               <Avatar name={user.name} hue={user.avatarHue} size={30} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12px] font-medium text-foreground">{user.name}</p>
                 <p className="truncate text-[10px] text-muted-2">{roleShort}</p>
               </div>
-              <ChevronsUpDown className="h-3.5 w-3.5 text-muted-2" />
-            </summary>
-            <div className="absolute bottom-full left-0 mb-2 w-full rounded-xl border border-line bg-background p-1.5 shadow-2xl">
-              <p className="px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">
-                Switch demo role
-              </p>
-              {ROLES.map((r) => (
-                <a
-                  key={r.key}
-                  href={`/api/auth/role?role=${r.key}&next=${next}`}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] text-muted hover:bg-white/[0.06] hover:text-foreground"
-                >
-                  <span className="flex-1 truncate">{r.short}</span>
-                  {r.key === roleKey && <Check className="h-3 w-3 text-accent" />}
-                </a>
-              ))}
-              <a
-                href="/api/auth/logout"
-                className="mt-1 flex items-center gap-2 rounded-lg border-t border-line px-2 py-1.5 pt-2 text-[11px] text-danger hover:bg-danger/10"
-              >
-                <LogOut className="h-3 w-3" /> End session
-              </a>
             </div>
-          </details>
+            <a
+              href="/api/auth/logout"
+              className="mt-2 flex items-center justify-center gap-2 rounded-lg border border-border px-2 py-1.5 text-[11px] font-medium text-muted transition hover:bg-surface-raised hover:text-foreground"
+            >
+              <LogOut className="h-3 w-3" /> End session
+            </a>
+          </div>
         </div>
       </aside>
 
@@ -265,7 +246,7 @@ export function AppShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-[var(--surface-2)] backdrop-blur-sm"
+            className="absolute inset-0 bg-[#141414]/40 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 flex w-[286px] flex-col border-r border-line bg-background">
@@ -284,7 +265,7 @@ export function AppShell({
               <NavList items={items} pathname={pathname} onNavigate={() => setMobileOpen(false)} />
             </div>
             <div className="border-t border-line p-3">
-              <div className="mb-2 flex items-center gap-2 rounded-lg bg-white/[0.03] p-2">
+              <div className="mb-2 flex items-center gap-2 rounded-lg bg-surface-raised p-2">
                 <Avatar name={user.name} hue={user.avatarHue} size={30} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[12px] font-medium">{user.name}</p>
@@ -331,7 +312,7 @@ export function AppShell({
             </button>
 
             <div className="ml-auto flex items-center gap-2">
-              <span className="hidden items-center gap-1.5 rounded-lg border border-line bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-muted md:flex">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[11px] text-muted md:flex">
                 <span>{flag}</span>
                 <span className="max-w-[120px] truncate">{user.siteName ?? "Group HQ"}</span>
               </span>
@@ -345,37 +326,24 @@ export function AppShell({
               </Link>
 
               <details className="group relative">
-                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-line bg-white/[0.03] py-1 pl-1 pr-2 hover:border-line-strong">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-surface py-1 pl-1 pr-2 transition hover:border-line-strong">
                   <Avatar name={user.name} hue={user.avatarHue} size={26} />
                   <span className="hidden text-[11px] font-medium text-foreground sm:block">
                     {roleShort}
                   </span>
                   <ChevronsUpDown className="h-3 w-3 text-muted-2" />
                 </summary>
-                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-line bg-background p-1.5 shadow-2xl">
-                  <div className="mb-1 flex items-center gap-2 rounded-lg bg-white/[0.03] p-2">
+                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-border bg-surface p-1.5 shadow-xl shadow-[#141414]/10">
+                  <div className="mb-1 flex items-center gap-2 rounded-lg bg-surface-raised p-2">
                     <Avatar name={user.name} hue={user.avatarHue} size={34} />
                     <div className="min-w-0">
-                      <p className="truncate text-[12px] font-medium">{user.name}</p>
+                      <p className="truncate text-[12px] font-medium text-foreground">{user.name}</p>
                       <p className="truncate text-[10px] text-muted-2">{user.title}</p>
                     </div>
                   </div>
-                  <p className="px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-2">
-                    Switch demo role
-                  </p>
-                  {ROLES.map((r) => (
-                    <a
-                      key={r.key}
-                      href={`/api/auth/role?role=${r.key}&next=${next}`}
-                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] text-muted hover:bg-white/[0.06] hover:text-foreground"
-                    >
-                      <span className="flex-1 truncate">{r.short}</span>
-                      {r.key === roleKey && <Check className="h-3 w-3 text-accent" />}
-                    </a>
-                  ))}
                   <a
                     href="/api/auth/logout"
-                    className="mt-1 flex items-center gap-2 rounded-lg border-t border-line px-2 py-1.5 pt-2 text-[11px] text-danger hover:bg-danger/10"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] text-danger transition hover:bg-danger/10"
                   >
                     <LogOut className="h-3 w-3" /> End session
                   </a>
@@ -403,7 +371,7 @@ export function AppShell({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Jump to a module or search…"
-                className="h-12 flex-1 bg-white text-[13px] text-[#111413] placeholder:text-[#64748B] outline-none"
+                className="h-12 flex-1 bg-white text-[13px] text-[#111413] placeholder:text-muted-2 outline-none"
               />
               <span className="rounded-md border border-border bg-[var(--surface-2)] px-2 py-1 text-[10px] text-muted-2">ESC</span>
             </div>

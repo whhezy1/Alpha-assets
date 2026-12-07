@@ -240,7 +240,7 @@ export default async function DashboardPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white/[0.02] px-3 py-2 text-[11px] text-muted">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-raised/50 px-3 py-2 text-[11px] text-muted">
         <span className="flex items-center gap-1.5 text-accent">
           <span className="h-1.5 w-1.5 rounded-full bg-accent pulse-dot" /> All systems operational
         </span>
@@ -330,7 +330,7 @@ export default async function DashboardPage() {
             }
           />
           <div className="p-4">
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-2">
               {statusRows.map((row) =>
                 row.count ? (
                   <div
@@ -356,7 +356,7 @@ export default async function DashboardPage() {
                       <span className="truncate text-[11px] text-muted">{row.status}</span>
                       <span className="text-[12px] font-semibold tabular text-foreground">{row.count}</span>
                     </div>
-                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.05]">
+                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-surface-2">
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -410,7 +410,7 @@ export default async function DashboardPage() {
               <Link
                 key={action.title}
                 href={action.href}
-                className="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.03]"
+                className="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-raised"
               >
                 <span
                   className={cn(
@@ -483,7 +483,7 @@ export default async function DashboardPage() {
                 <Link
                   key={a.id}
                   href={`/assets/${a.id}`}
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.03]"
+                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-raised"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[11px] font-medium text-foreground">{a.name}</span>
@@ -517,9 +517,9 @@ export default async function DashboardPage() {
                 <Link
                   key={a.id}
                   href="/licenses"
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.03]"
+                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-raised"
                 >
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                     <KeyRound className="h-3.5 w-3.5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -563,7 +563,7 @@ export default async function DashboardPage() {
             </thead>
             <tbody className="divide-y divide-line">
               {logs.map((log) => (
-                <tr key={log.id} className="text-[12px] hover:bg-white/[0.02]">
+                <tr key={log.id} className="text-[12px] hover:bg-surface-raised/50">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2">
                       <Avatar name={log.actorName} hue={(log.actorName.length * 37) % 360} size={22} />

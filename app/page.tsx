@@ -23,17 +23,17 @@ const STEPS = [
   {
     icon: KeyRound,
     title: "1. Sign in",
-    body: "Use your Alpha Mead work email and password, or click any demo account to fill the form instantly.",
+    body: "Use your Alpha Mead IT Manager work email and password, or click a demo account to fill the form instantly.",
   },
   {
     icon: Layers,
-    title: "2. Land in the right workspace",
-    body: "IT and operations land on the Command Center. Employees see their own devices. Contractors get a scoped tracker.",
+    title: "2. Land in the console",
+    body: "The Command Center opens with asset totals, assignment rates, renewals, repairs, and a live activity feed.",
   },
   {
     icon: ScanLine,
     title: "3. Register & tag",
-    body: "Add assets from intake, print or scan QR labels, and keep every serial, site, and cost record in one place.",
+    body: "Add assets from procurement intake or import a CSV, print QR labels, and keep every serial, site, and cost in one place.",
   },
   {
     icon: Handshake,
@@ -45,23 +45,23 @@ const STEPS = [
 const QUICK_STARTS = [
   {
     icon: Building2,
-    role: "IT Manager / Head of IT",
-    steps: "Command Center → Asset Registry → approvals in Custody, Disposal, and Reports.",
+    role: "Set up the estate",
+    steps: "Configuration → confirm countries, business units, sites, and asset categories.",
   },
   {
     icon: Wrench,
-    role: "Field Engineer",
-    steps: "Asset Registry → scan a QR tag → open a repair or move the asset between sites.",
+    role: "Buy new equipment",
+    steps: "Procurement Intake → raise a purchase order → receive stock and capture warranty.",
   },
   {
     icon: ClipboardCheck,
-    role: "Site Lead & Auditor",
-    steps: "Cycle Counts → scan the floor → review variance; auditors read the immutable Audit Trail.",
+    role: "Issue a device",
+    steps: "Asset Registry → open the asset → Custody & Handover → capture the signature.",
   },
   {
     icon: UserRound,
-    role: "Employee & Contractor",
-    steps: "Open only the devices assigned to you, sign a handover, or request a repair.",
+    role: "Prove compliance",
+    steps: "Cycle Counts → scan the floor → review variance; Audit Trail holds the evidence.",
   },
 ];
 
@@ -71,14 +71,6 @@ export default async function LoginPage() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
       <div className="pointer-events-none absolute inset-0 grid-fade" />
-      <div
-        className="pointer-events-none absolute -left-40 top-0 h-[420px] w-[420px] rounded-full opacity-30 blur-[120px]"
-        style={{ background: "radial-gradient(circle, #15803D 0%, transparent 65%)" }}
-      />
-      <div
-        className="pointer-events-none absolute -right-32 bottom-0 h-[380px] w-[380px] rounded-full opacity-20 blur-[120px]"
-        style={{ background: "radial-gradient(circle, #22C55E 0%, transparent 65%)" }}
-      />
 
       <div className="relative mx-auto max-w-6xl px-5 py-8 lg:px-8 lg:py-12">
         <div className="grid min-h-[calc(100vh-6rem)] grid-cols-1 gap-10 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-16">

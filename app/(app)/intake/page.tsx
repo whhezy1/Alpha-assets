@@ -146,7 +146,7 @@ export default async function IntakePage() {
               <div key={po.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="grid h-7 w-7 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                    <span className="grid h-7 w-7 place-items-center rounded-md border border-line bg-surface-raised text-muted">
                       <FileText className="h-3.5 w-3.5" />
                     </span>
                     <div>
@@ -213,7 +213,7 @@ export default async function IntakePage() {
                   </span>
                 </div>
                 {canWrite && (
-                  <form action={receiveStock} className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-line bg-white/[0.02] p-2 sm:grid-cols-4">
+                  <form action={receiveStock} className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-line bg-surface-raised/50 p-2 sm:grid-cols-4">
                     <input type="hidden" name="assetId" value={asset.id} />
                     <select name="purchaseOrderId" defaultValue={asset.purchaseOrderId ?? ""} required className={cn(selectClass, "h-8 text-[11px]")}>
                       <option value="">PO…</option>
@@ -260,7 +260,7 @@ export default async function IntakePage() {
             { icon: Wallet, title: "Multi-currency aware", body: "NGN, USD, GHS, and XOF costs roll up through indicative FX for TCO." },
             { icon: Truck, title: "Warranty captured at intake", body: "Warranty expiry drives the 90/60/30-day refresh planning alerts." },
           ].map((item) => (
-            <div key={item.title} className="rounded-xl border border-line bg-white/[0.02] p-3">
+            <div key={item.title} className="rounded-xl border border-line bg-surface-raised/50 p-3">
               <item.icon className="mb-2 h-4 w-4 text-brand" />
               <p className="text-[12px] font-medium text-foreground">{item.title}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">{item.body}</p>

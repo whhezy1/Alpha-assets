@@ -123,7 +123,7 @@ export function DisposalClient({
           { label: "Certificate pending", value: certPending, icon: FileCheck2, tone: certPending ? "text-info" : "text-muted" },
           { label: "Completed disposals", value: completed.length, icon: CheckCircle2, tone: "text-accent" },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+          <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-2">{s.label}</span>
               <s.icon className={cn("h-3.5 w-3.5", s.tone)} />
@@ -146,11 +146,11 @@ export function DisposalClient({
                 onClick={() => setTab(t.key)}
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] transition",
-                  tab === t.key ? "bg-white/[0.08] font-medium text-foreground" : "text-muted hover:bg-white/[0.04]",
+                  tab === t.key ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:bg-surface-raised",
                 )}
               >
                 {t.label}
-                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-white/[0.05] text-muted-2")}>
+                <span className={cn("rounded px-1.5 py-0.5 text-[10px]", tab === t.key ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted-2")}>
                   {t.count}
                 </span>
               </button>
@@ -231,7 +231,7 @@ export function DisposalClient({
                 </div>
 
                 {/* Approval chain */}
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-white/[0.02] px-2.5 py-1.5 text-[10px]">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-raised/50 px-2.5 py-1.5 text-[10px]">
                   <span className="flex items-center gap-1 text-muted">
                     <CheckCircle2 className="h-3 w-3 text-brand" /> Requested
                   </span>
@@ -273,7 +273,7 @@ export function DisposalClient({
           { icon: FileCheck2, title: "Sanitization evidence", body: "Certificate name and NIST 800-88 reference are stored before the asset moves to Retired." },
           { icon: Wrench, title: "State guard", body: "The lifecycle engine rejects Retired/Disposed without a completed certificate." },
         ].map((c) => (
-          <div key={c.title} className="rounded-xl border border-line bg-white/[0.02] p-3">
+          <div key={c.title} className="rounded-xl border border-line bg-surface-raised/50 p-3">
             <c.icon className="mb-2 h-4 w-4 text-brand" />
             <p className="text-[12px] font-medium text-foreground">{c.title}</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">{c.body}</p>
@@ -283,8 +283,8 @@ export function DisposalClient({
 
       {newOpen && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setNewOpen(false)} />
-          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setNewOpen(false)} />
+          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Retirement</p>
@@ -327,8 +327,8 @@ export function DisposalClient({
 
       {certFor && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setCertFor(null)} />
-          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setCertFor(null)} />
+          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Sanitization</p>
@@ -340,7 +340,7 @@ export function DisposalClient({
             </div>
             <form action={attachCertificate} onSubmit={() => setCertFor(null)} className="space-y-3 p-5">
               <input type="hidden" name="requestId" value={certFor.id} />
-              <div className="rounded-lg border border-line bg-white/[0.02] p-3">
+              <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
                 <p className="text-[12px] font-medium text-foreground">{certFor.assetName}</p>
                 <p className="font-[family-name:var(--font-mono)] text-[10px] text-muted-2">{certFor.tag}</p>
               </div>

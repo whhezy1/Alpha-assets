@@ -54,8 +54,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const redirect = user.role === "external" ? "/assets" : "/dashboard";
-    const res = NextResponse.json({ ok: true, redirect, role: user.role });
+    // This deployment is scoped to IT leadership only. Other seeded identities
+    // remain in the database as asset custodians but cannot sign in.
+    if (user.role !== "manager") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "ITAMS is currently limited to IT Manager accounts. Sign in with an IT leadership account, or use the IT Manager demo account.",
+        },
+        { status: 403 },
+      );
+    }
+
+    const res = NextResponse.json({ ok: true, redirect: "/dashboard", role: user.role });
     res.cookies.set(ROLE_COOKIE, user.role, COOKIE_OPTIONS);
     res.cookies.set(USER_COOKIE, user.id, COOKIE_OPTIONS);
     return res;

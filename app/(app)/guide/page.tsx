@@ -78,6 +78,7 @@ const MODULES = [
     summary: "The central CMDB for every device, serial, cost, site, and custodian.",
     steps: [
       "Search by tag, serial, model, or person. Filters narrow the list by status, site, and type.",
+      "Use Import CSV to bulk-load assets — download the template, then preview every row before importing.",
       "Open an asset to see its lifecycle, custody history, repairs, and licence seats.",
       "Print or scan the QR label so field staff can open the same record in one tap.",
     ],
@@ -368,7 +369,8 @@ export default async function GuidePage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
             <p className="text-[10px] leading-relaxed text-muted-2">
-              To try another role, sign out from the account menu and pick a different demo account.
+              ITAMS is currently limited to IT Manager accounts. Sign out to switch between the two
+              demo identities.
             </p>
             <a
               href="/api/auth/logout"

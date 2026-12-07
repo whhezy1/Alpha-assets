@@ -39,6 +39,10 @@ export async function getSession(): Promise<Session | null> {
     : await prisma.user.findFirst({ where: { role: roleKey as string }, include });
   if (!user) return null;
 
+  // ITAMS is scoped to IT leadership. Stale cookies from other roles are treated
+  // as signed out so old links cannot reach the console.
+  if (user.role !== "manager") return null;
+
   const role = getRole(user.role);
 
   const sessionUser: SessionUser = {
