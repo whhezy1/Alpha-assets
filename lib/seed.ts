@@ -1,9 +1,10 @@
 import { prisma } from "./db";
+import { hashPassword } from "./password";
+import { DEMO_PASSWORD } from "./demo-accounts";
 
 let seedPromise: Promise<void> | null = null;
 
 const DAY = 86400000;
-const now = () => new Date();
 
 function daysFromNow(days: number): Date {
   return new Date(Date.now() + days * DAY);
@@ -58,6 +59,40 @@ export async function ensureSeed(): Promise<void> {
 }
 
 /**
+ * Ensures the friendly demo identity exists and every seeded user has a usable
+ * credential. Not memoised: the login route calls it directly so long-running
+ * dev processes pick up new password fields without a full restart.
+ */
+export async function ensureAuthAccounts(): Promise<void> {
+  await prisma.user.upsert({
+    where: { id: "u_demo" },
+    update: {},
+    create: {
+      id: "u_demo",
+      name: "Demo Account",
+      email: "demo@alphamead.com",
+      role: "manager",
+      title: "IT Manager — full console",
+      avatarHue: 150,
+      siteId: "site_hq",
+      countryId: "c_ng",
+      businessUnitId: "bu_fm",
+    },
+  });
+
+  // Raw SQL keeps this compatible with long-running dev processes that still
+  // hold a Prisma Client generated before the credential column existed.
+  const missingPasswords = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "User" WHERE "passwordHash" IS NULL
+  `;
+  for (const user of missingPasswords) {
+    await prisma.$executeRaw`
+      UPDATE "User" SET "passwordHash" = ${hashPassword(DEMO_PASSWORD)} WHERE "id" = ${user.id}
+    `;
+  }
+}
+
+/**
  * Additive demo data that must also land on databases seeded before it existed.
  * Safe to run repeatedly: the user is upserted and assets are only assigned once.
  */
@@ -77,6 +112,8 @@ async function ensureDemoExtras(): Promise<void> {
       businessUnitId: "bu_fm",
     },
   });
+
+  await ensureAuthAccounts();
 
   const held = await prisma.asset.count({ where: { custodianId: external.id } });
   if (held > 0) return;

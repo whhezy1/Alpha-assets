@@ -4,7 +4,7 @@
 
 ### Pages
 
-- **Sign in** (`/`) — The entry point. A branded sign-in screen where you choose one of six demo roles to explore the system: IT Manager, Field Engineer, Site / Facility Lead, Procurement & Finance, Standard Employee (Custodian), or Compliance Auditor. The Alpha Mead name, logo, and tenant context are visible immediately.
+- **Sign in** (`/`) — The entry point, and always the first page you see when the app opens. A branded sign-in screen with three audience tabs (IT & Operations, Employee, External / Contractor). Users sign in with a work email and password, and the account decides which role and pages they get. A row of demo accounts fills the form in one click, and a "How to use ITAMS" section below explains the four-step workflow and suggests a starting path for each role. The Alpha Mead name, logo, and tenant context are visible immediately.
 
 - **Command Center** (`/dashboard`) — The main landing page after sign-in. Shows the health of the entire asset estate at a glance: total assets, assignment and utilisation rates, assets due for renewal, open repairs, missing items, upcoming licence renewals, treatment of disposals, and a live activity feed. Country, business-unit, and site breakdowns make it easy to see where equipment sits.
 
@@ -36,13 +36,15 @@
 
 - **System Configuration** (`/settings`) — Administration for asset categories and depreciation lives, integration connectors (Entra, Intune, ITSM, ERP, and Microsoft 365), governance thresholds, the country → business unit → site hierarchy, and a full role-permission matrix.
 
+- **How To Use ITAMS** (`/guide`) — A training page for signed-in users. It shows the current role and its scope, a four-step quick start, expandable tutorials for every module, the keyboard shortcuts, all demo accounts and their shared password, and a plain-English glossary. It is linked from the sidebar under "Help".
+
 ### Shared Elements
 
-- **Sidebar navigation** — Grouped by Overview, Inventory & Lifecycle, Governance, and Administration. Links are shown or hidden according to the signed-in role, and the current page is highlighted.
+- **Sidebar navigation** — Grouped by Overview, Inventory & Lifecycle, Compliance, Commercial, People Ops, Administration, and Help. Links are shown or hidden according to the signed-in role, and the current page is highlighted.
 - **Top bar** — Global search and command palette, notification-style alerts, role switcher, current user, site, country, and tenant badge for Alpha Mead Group.
-- **Role switcher** — Change between the six demo roles at any time without signing out. The interface and available actions update immediately, and server-side checks still enforce permissions.
+- **Role switcher** — Change between the demo roles at any time without signing out. The interface and available actions update immediately, and server-side checks still enforce permissions.
 - **Mobile layout** — The sidebar collapses into a menu, tables become card-style lists, and forms and scanning workflows remain usable on a phone.
-- **Design system** — Premium dark theme using near-black surfaces, Alpha Mead corporate green, and a bright green accent. Clean sans-serif typography, generous spacing, and subtle motion.
+- **Design system** — Light "Ash Grey & Forest Green" theme: soft ash-grey backgrounds, white cards, subtle grey borders, and Alpha Mead forest green for actions and highlights. Clean sans-serif typography, generous spacing, and subtle motion.
 - **Demo data** — Realistic Alpha Mead countries, business units, sites, staff, assets, purchase orders, custody records, repairs, licences, audits, disposals, onboarding tasks, connectors, and audit events are seeded automatically on first use.
 
 ## Roles At A Glance
@@ -59,14 +61,29 @@
 
 The sign-in page (`/`) presents three audience tabs:
 
-- **IT & Operations** — IT leaders, engineers, site leads, finance, and auditors use this path. Work email + password → selects a concrete role to land in the full console scoped to that role’s permissions.
-- **Employee** — Staff use this path. Work email or staff ID + password → lands in a self-service view showing only the devices assigned to them (custodian scope). From here they can sign custody handovers, request repairs, and view onboarding tasks.
-- **External / Contractor** — Contractors and vendors use this path. Email + access code → limited self-scoped view showing only the equipment assigned to them. They may also enter a specific asset tag to see a sanitized status card (tag, name, category, status, site, custodian, warranty dates) without signing in. Pricing and financial fields are deliberately hidden.
+- **IT & Operations** — IT leaders, engineers, site leads, finance, and auditors use this path. Work email + password → lands in the full console scoped to that account's role and permissions.
+- **Employee** — Staff use this path. Work email + password → lands in a self-service view showing only the devices assigned to them (custodian scope). From here they can sign custody handovers, request repairs, and view onboarding tasks.
+- **External / Contractor** — Contractors and vendors use this path. Email + password → limited self-scoped view showing only the equipment assigned to them. They may also enter a specific asset tag to see a sanitized status card (tag, name, category, status, site, custodian, warranty dates) without signing in. Pricing and financial fields are deliberately hidden.
 
-All three paths enforce role permissions server-side; the interface merely hides options that the user cannot action. Demo mode uses a role switcher instead of real passwords — any password works — but audit logging, RBAC checks, and workflow guards still operate.
+Email and password are checked on the server against the seeded accounts. The role is taken from the account, not from the tab, so nobody can pick a more powerful role at sign-in. The role switcher in the top bar remains available for quick demo exploration, and audit logging, RBAC checks, and workflow guards still operate.
+
+**Demo accounts** — Every seeded account uses the password `demo1234`. Click any demo account on the sign-in page to fill the form, then press Sign in:
+
+- Demo Account — `demo@alphamead.com` (IT Manager, full console)
+- Chidi Okonkwo — `chidi.okonkwo@alphamead.com` (IT Manager)
+- Amina Bello — `amina.bello@alphamead.com` (Field Engineer)
+- Tunde Adeyemi — `tunde.adeyemi@alphamead.com` (Site Lead)
+- Grace Mensah — `grace.mensah@alphamead.com` (Procurement & Finance)
+- Fatima Yusuf — `fatima.yusuf@alphamead.com` (Compliance Auditor)
+- Emeka Nwosu — `emeka.nwosu@alphamead.com` (Employee / Custodian)
+- Daniel Osei — `daniel.osei@primeserve.example` (External Contractor)
 
 ## Recent Changes
 
+- **7 December 2026** — The app now always opens on the sign-in page instead of jumping into the dashboard. Added real email + password sign-in checked on the server, with a friendly error message for wrong credentials and a loading state while signing in.
+- **7 December 2026** — Added clickable demo accounts to the sign-in page. Every account uses the password `demo1234`, and clicking a card fills the email and password so you can try any role in two clicks.
+- **7 December 2026** — Added a "How to use ITAMS" section to the sign-in page with the four-step workflow and role-specific starting points, plus a full training page (`/guide`) in the sidebar with module tutorials, keyboard shortcuts, demo accounts, and a glossary.
+- **7 December 2026** — Applied the light Ash Grey & Forest Green theme across the sign-in page, shell, cards, forms, and command palette to match the Alpha Mead logo.
 - **3 December 2026** — Hardened role-based access: row-level scoping for Site Leads and Custodians, role-appropriate module access, and pricing restricted to IT leadership and Finance (removed from auditors). All checks are enforced server-side.
 - **3 December 2026** — Completed the full ITAMS prototype: six roles, digital custody signatures, QR cycle counts with offline queuing, repair and loaner tracking, software licence renewals, dual-approved disposal certificates, onboarding and offboarding gates, TCO and depreciation reporting, CSV exports, and an append-only audit trail.
 - **3 December 2026** — Added the premium dark Alpha Mead theme, custom logo, responsive app shell, role-aware navigation, and seeded demo data for three countries and multiple sites.
@@ -75,7 +92,9 @@ All three paths enforce role permissions server-side; the interface merely hides
 
 ## Quick Guide
 
-- **To explore the system** — Open the sign-in page and choose any role. Use the role switcher in the top bar to see how the interface changes.
+- **To explore the system** — Open the sign-in page, click any demo account to fill the form (password `demo1234`), then press Sign in. Use the role switcher in the top bar to see how the interface changes.
+- **To learn the system** — After signing in, click "How to use ITAMS" in the sidebar (under Help) for module-by-module tutorials, or scroll to "How to use ITAMS" on the sign-in page for a quick start.
+- **To add or change a demo account** — Edit `lib/demo-accounts.ts` for the card shown on the sign-in page, and `lib/seed.ts` for the matching seeded record and password.
 - **To find an asset** — Go to Asset Registry and search by asset tag, name, serial number, custodian, or site. Open a row to see the full profile.
 - **To hand over equipment** — Go to Custody & Handover, choose the asset and custodian, and capture the signature on screen.
 - **To run a stock check** — Go to Audits, create a cycle count for a site, then scan QR labels with the camera or type tags manually.
@@ -83,5 +102,5 @@ All three paths enforce role permissions server-side; the interface merely hides
 - **To review financial exposure** — Sign in as Procurement & Finance or IT Manager and open Reports.
 - **To see who changed what** — Open Audit Trail. Every change is listed with actor, UTC time, IP address, and a before/after comparison.
 - **To change the site name or branding** — Edit the Alpha Mead name and logo in `components/Logo.tsx` and the metadata in `app/layout.tsx`.
-- **To change colours** — Update the colour values at the top of `app/globals.css`; the main tokens are background, surface, brand green, and accent green.
+- **To change colours** — Update the Ash Grey & Forest Green values at the top of `app/globals.css`; the main tokens are background, surface, surface-raised, border, foreground, muted, brand green, and accent green.
 - **To change demo data** — Edit `lib/seed.ts`. The seed is idempotent, so existing records are not duplicated.

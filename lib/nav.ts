@@ -109,9 +109,17 @@ export const NAV_ITEMS: NavItem[] = [
     group: "Administration",
     hint: "Categories, thresholds, integrations",
   },
+  {
+    href: "/guide",
+    label: "How to use ITAMS",
+    icon: "guide",
+    permissions: ["asset:read"],
+    group: "Help",
+    hint: "Tutorials, role quick starts, shortcuts",
+  },
 ];
 
-export const NAV_GROUPS = ["Overview", "Inventory & Lifecycle", "Compliance", "Commercial", "People Ops", "Administration"];
+export const NAV_GROUPS = ["Overview", "Inventory & Lifecycle", "Compliance", "Commercial", "People Ops", "Administration", "Help"];
 
 export function visibleItems(permissions: string[], roleKey?: string): NavItem[] {
   return NAV_ITEMS.filter(

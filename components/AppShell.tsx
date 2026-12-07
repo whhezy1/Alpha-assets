@@ -26,10 +26,11 @@ import {
   ShieldCheck,
   Building2,
   Check,
+  BookOpen,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "./Logo";
-import { Avatar, cn, KeyHint } from "./ui";
+import { Avatar, cn } from "./ui";
 import { ROLES } from "@/lib/rbac";
 import { NAV_GROUPS, visibleItems, type NavItem } from "@/lib/nav";
 
@@ -46,6 +47,7 @@ const ICONS: Record<string, LucideIcon> = {
   reports: BarChart3,
   onboarding: UserPlus,
   settings: Settings,
+  guide: BookOpen,
 };
 
 const FLAGS: Record<string, string> = { NG: "🇳🇬", GH: "🇬🇭", CI: "🇨🇮" };
@@ -158,10 +160,13 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    // Close transient navigation state whenever the route changes.
     setMobileOpen(false);
     setPaletteOpen(false);
   }, [pathname]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -260,10 +265,10 @@ export function AppShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-[var(--surface-2)] backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[286px] flex-col border-r border-line bg-[#101110]">
+          <aside className="absolute inset-y-0 left-0 flex w-[286px] flex-col border-r border-line bg-background">
             <div className="flex items-center justify-between px-4 pt-5">
               <Logo />
               <button
@@ -315,13 +320,13 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="group flex h-9 max-w-md flex-1 items-center gap-2 rounded-lg border border-line bg-[#101210] px-3 text-left text-[12px] text-muted-2 transition hover:border-line-strong hover:text-muted"
+              className="group flex h-9 max-w-md flex-1 items-center gap-2 rounded-lg border border-border bg-[var(--surface)] px-3 text-left text-[12px] text-foreground transition hover:border-accent/60 hover:text-accent"
             >
-              <Search className="h-3.5 w-3.5" />
+              <Search className="h-3.5 w-3.5 text-muted-2" />
               <span className="flex-1 truncate">Search assets, people, or jump to a module…</span>
               <span className="hidden items-center gap-0.5 sm:flex">
-                <KeyHint>⌘</KeyHint>
-                <KeyHint>K</KeyHint>
+                <span className="rounded-md border border-border bg-[var(--surface-2)] px-2 py-1 text-[10px] text-muted-2">⌘</span>
+                <span className="ml-1 rounded-md border border-border bg-[var(--surface-2)] px-2 py-1 text-[10px] text-muted-2">K</span>
               </span>
             </button>
 
@@ -387,20 +392,20 @@ export function AppShell({
       {paletteOpen && (
         <div className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]">
           <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-[#111413]/35 backdrop-blur-sm"
             onClick={() => setPaletteOpen(false)}
           />
-          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-[#151715] shadow-2xl">
-            <div className="flex items-center gap-2.5 border-b border-line px-4">
+          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-white shadow-xl shadow-[#111413]/10">
+            <div className="flex items-center gap-2.5 border-b border-border px-4">
               <Command className="h-4 w-4 text-accent" />
               <input
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Jump to a module or search…"
-                className="h-12 flex-1 bg-transparent text-[13px] text-foreground placeholder:text-muted-2 outline-none"
+                className="h-12 flex-1 bg-white text-[13px] text-[#111413] placeholder:text-[#64748B] outline-none"
               />
-              <KeyHint>ESC</KeyHint>
+              <span className="rounded-md border border-border bg-[var(--surface-2)] px-2 py-1 text-[10px] text-muted-2">ESC</span>
             </div>
             <div className="max-h-[50vh] overflow-y-auto p-1.5 scroll-thin">
               {searchResults.length === 0 && (
@@ -417,28 +422,32 @@ export function AppShell({
                       setQuery("");
                       router.push(item.href);
                     }}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-white/[0.06]"
+                    className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition hover:bg-brand/5"
                   >
-                    <span className="grid h-7 w-7 place-items-center rounded-md border border-line bg-white/[0.03] text-muted">
+                    <span className="grid h-7 w-7 place-items-center rounded-md border border-border bg-[var(--surface-2)] text-[#4B5563] transition group-hover:border-brand/40 group-hover:text-brand">
                       <Icon className="h-3.5 w-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[12px] font-medium text-foreground">
+                      <span className="block text-[12px] font-medium text-[#111413]">
                         {item.label}
                       </span>
-                      <span className="block truncate text-[10px] text-muted-2">{item.hint}</span>
+                      <span className="block truncate text-[10px] text-[#4B5563]">
+                        {item.hint}
+                      </span>
                     </span>
-                    <span className="text-[9px] uppercase tracking-wider text-muted-2">
+                    <span className="text-[9px] uppercase tracking-wider text-[#64748B]">
                       {item.group}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[10px] text-muted-2">
+            <div className="flex items-center justify-between gap-2 border-t border-border bg-[var(--background)] px-4 py-2 text-[10px] text-[#4B5563]">
               <span>{items.length} modules available to your role</span>
               <span className="flex items-center gap-1">
-                <KeyHint>↵</KeyHint> open · <KeyHint>esc</KeyHint> close
+                <span className="rounded-md border border-border bg-white px-2 py-1 text-[10px] text-muted">↵</span>
+                open ·
+                <span className="rounded-md border border-border bg-white px-2 py-1 text-[10px] text-muted">esc</span>
               </span>
             </div>
           </div>

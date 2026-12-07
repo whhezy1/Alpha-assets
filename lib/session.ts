@@ -24,17 +24,22 @@ export type Session = {
 };
 
 export const ROLE_COOKIE = "itams_role";
+export const USER_COOKIE = "itams_uid";
 
 export async function getSession(): Promise<Session | null> {
   await ensureSeed();
-  const roleKey = (await cookies()).get(ROLE_COOKIE)?.value;
-  if (!roleKey) return null;
-  const role = getRole(roleKey);
-  const user = await prisma.user.findFirst({
-    where: { role: roleKey as string },
-    include: { site: true, country: true, businessUnit: true },
-  });
+  const jar = await cookies();
+  const roleKey = jar.get(ROLE_COOKIE)?.value;
+  const userId = jar.get(USER_COOKIE)?.value;
+  if (!roleKey && !userId) return null;
+
+  const include = { site: true, country: true, businessUnit: true } as const;
+  const user = userId
+    ? await prisma.user.findUnique({ where: { id: userId }, include })
+    : await prisma.user.findFirst({ where: { role: roleKey as string }, include });
   if (!user) return null;
+
+  const role = getRole(user.role);
 
   const sessionUser: SessionUser = {
     id: user.id,

@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { ensureAuthAccounts, ensureSeed } from "@/lib/seed";
+import { verifyPassword } from "@/lib/password";
+import { ROLE_COOKIE, USER_COOKIE } from "@/lib/session";
+
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7,
+};
+
+export async function POST(req: Request) {
+  let email = "";
+  let password = "";
+
+  try {
+    const body = (await req.json()) as { email?: unknown; password?: unknown };
+    email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    password = typeof body.password === "string" ? body.password : "";
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid sign-in request." }, { status: 400 });
+  }
+
+  if (!email || !password) {
+    return NextResponse.json(
+      { ok: false, error: "Enter your email and password to continue." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await ensureSeed();
+    await ensureAuthAccounts();
+
+    const user = await prisma.user.findFirst({ where: { email } });
+    if (!user || !user.active) {
+      return NextResponse.json(
+        { ok: false, error: "That email or password is not correct. Try a demo account below." },
+        { status: 401 },
+      );
+    }
+
+    // Read the hash with raw SQL so this endpoint also works while a dev server
+    // is still holding a Prisma Client generated before the column existed.
+    const rows = await prisma.$queryRaw<{ passwordHash: string | null }[]>`
+      SELECT "passwordHash" FROM "User" WHERE "id" = ${user.id} LIMIT 1
+    `;
+    if (!verifyPassword(password, rows[0]?.passwordHash ?? null)) {
+      return NextResponse.json(
+        { ok: false, error: "That email or password is not correct. Try a demo account below." },
+        { status: 401 },
+      );
+    }
+
+    const redirect = user.role === "external" ? "/assets" : "/dashboard";
+    const res = NextResponse.json({ ok: true, redirect, role: user.role });
+    res.cookies.set(ROLE_COOKIE, user.role, COOKIE_OPTIONS);
+    res.cookies.set(USER_COOKIE, user.id, COOKIE_OPTIONS);
+    return res;
+  } catch (err) {
+    console.error("Sign-in failed", err);
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          process.env.NODE_ENV !== "production" && err instanceof Error
+            ? err.message
+            : "Sign-in is temporarily unavailable. Please try again.",
+      },
+      { status: 500 },
+    );
+  }
+}

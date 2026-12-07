@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -46,6 +47,7 @@ model User {
   name           String
   email          String   @unique
   role           String
+  passwordHash   String?
   title          String?
   avatarHue      Int      @default(150)
   active         Boolean  @default(true)
