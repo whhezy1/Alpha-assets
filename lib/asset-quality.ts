@@ -65,7 +65,7 @@ export function checkAsset(asset: AssetQualityInput, all: AssetQualityInput[]): 
     issues.push("Assigned but no custodian");
   }
   if ((asset.status === "In Stock" || asset.status === "Ordered") && asset.custodianId) {
-    issues.push("In stock but custodian still set");
+    issues.push("Available but custodian still set");
   }
 
   if (asset.assetType === "SOFTWARE") {

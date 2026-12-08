@@ -14,7 +14,7 @@ export const STATUS_META: Record<
   { label: string; tone: "neutral" | "info" | "brand" | "warning" | "danger" | "muted"; dot: string }
 > = {
   Ordered: { label: "Ordered", tone: "info", dot: "#4dabf7" },
-  "In Stock": { label: "In Stock", tone: "neutral", dot: "#c7cdc9" },
+  "In Stock": { label: "Available", tone: "neutral", dot: "#c7cdc9" },
   Assigned: { label: "Assigned", tone: "brand", dot: "#00E676" },
   "Under Repair": { label: "Under Repair", tone: "warning", dot: "#ffb020" },
   "Missing/Lost": { label: "Missing / Lost", tone: "danger", dot: "#ff5c5c" },

@@ -555,7 +555,9 @@ export async function importAssets(rows: ImportRow[]): Promise<ImportResult> {
       }
 
       const software = category.kind === "SOFTWARE";
-      const status = pick(row.status, STATUS_VALUES, "In Stock");
+      const statusInput =
+        row.status?.trim().toLowerCase() === "available" ? "In Stock" : row.status;
+      const status = pick(statusInput, STATUS_VALUES, "In Stock");
       if (status === "Assigned" && !custodianId) {
         throw new Error("Custodian email is required when Status is Assigned.");
       }

@@ -184,7 +184,7 @@ export default async function IntakePage() {
         <Panel>
           <SectionTitle
             title="Awaiting stock intake"
-            hint="Ordered assets must have a PO and cost before moving to In Stock"
+            hint="Ordered assets must have a PO and cost before moving to Available"
             action={<Badge tone="warning">{ordered.length} pending</Badge>}
           />
           <div className="divide-y divide-line">

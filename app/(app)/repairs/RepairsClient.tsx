@@ -323,7 +323,7 @@ export function RepairsClient({
         {[
           { icon: Timer, title: "Aging SLA", body: "Tickets over 14 days are flagged for the IT Manager's weekly review." },
           { icon: CalendarClock, title: "Loaner due alerts", body: "Overdue units surface on the command center until checked in." },
-          { icon: CheckCircle2, title: "State integrity", body: "Opening or resolving a repair moves the asset between Under Repair, Assigned, and In Stock automatically." },
+          { icon: CheckCircle2, title: "State integrity", body: "Opening or resolving a repair moves the asset between Under Repair, Assigned, and Available automatically." },
         ].map((c) => (
           <div key={c.title} className="rounded-xl border border-line bg-surface-raised/50 p-3">
             <c.icon className="mb-2 h-4 w-4 text-brand" />

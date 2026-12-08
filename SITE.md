@@ -71,6 +71,7 @@ The sign-in page (`/`) has a single path: work email + password.
 
 ## Recent Changes
 
+- **8 December 2026** — Renamed the **In Stock** status label to **Available** across the web (badges, filters, lifecycle stepper, dashboard card, import template — CSV imports accept either word). The stored status value is unchanged internally, so lifecycle logic and audit history are unaffected.
 - **8 December 2026** — Disposal & Sanitization overhauled to a Finance-free two-person flow: **IT Managers** raise requests, the **Head of IT** approves and then **signs** the disposal complete with a digital signature (replacing certificate upload and the Finance approval step entirely); Super Admin has read-only oversight. Legacy dual-approval requests migrate to the new Approved state.
 - **8 December 2026** — Alerts are now sorted **latest-first** (by when each alert became relevant — activity time or threshold-entry time), with groups ordered by their newest item, so the most recent information always sits at the top of `/dashboard/alerts`.
 - **8 December 2026** — Fixed a false "could not register asset" error toast: `createAsset` ends in a redirect to the new asset page, which the toast wrapper misread as failure. Redirects are now detected, a success toast is queued for the destination page, and navigation proceeds. Also restricted the **backend** (`/api-docs` and its user-admin actions and health counts) to **Super Admin and Head of IT only** — IT Managers are redirected to the dashboard, since the backend controls sign-in accounts.

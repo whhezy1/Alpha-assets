@@ -297,7 +297,7 @@ export default async function DashboardPage() {
           tone="brand"
         />
         <StatCard
-          label="In stock / available"
+          label="Available"
           value={inStock}
           sub={`${ordered} ordered and awaiting intake`}
           icon={<Server />}
@@ -362,7 +362,7 @@ export default async function DashboardPage() {
                       width: `${(row.count / Math.max(1, hardware.length)) * 100}%`,
                       backgroundColor: STATUS_META[row.status]?.dot,
                     }}
-                    title={`${row.status}: ${row.count}`}
+                    title={`${STATUS_META[row.status]?.label ?? row.status}: ${row.count}`}
                   />
                 ) : null,
               )}
@@ -376,7 +376,7 @@ export default async function DashboardPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[11px] text-muted">{row.status}</span>
+                      <span className="truncate text-[11px] text-muted">{STATUS_META[row.status]?.label ?? row.status}</span>
                       <span className="text-[12px] font-semibold tabular text-foreground">{row.count}</span>
                     </div>
                     <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-surface-2">

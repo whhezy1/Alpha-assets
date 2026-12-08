@@ -22,7 +22,7 @@ import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/guard";
 import { transitionAsset, updateAsset } from "@/app/actions/assets";
 import { createHandover } from "@/app/actions/custody";
-import { LIFECYCLE_STATES } from "@/lib/constants";
+import { LIFECYCLE_STATES, STATUS_META } from "@/lib/constants";
 import { dateShort, dateTime, daysUntil, money, relative } from "@/lib/format";
 import { PrintButton } from "@/components/PrintButton";
 import {
@@ -101,7 +101,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   });
 
   const appliedDisposal = asset.disposalRequests.find(
-    (d) => d.status === "COMPLETED" && d.certificateName,
+    (d) => d.status === "COMPLETED" && (d.signatureData || d.certificateName),
   );
   const allowed = (ALLOWED[asset.status] ?? []).filter(
     (s) => s !== "Retired/Disposed" || Boolean(appliedDisposal),
@@ -246,7 +246,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                               : "border-line bg-surface-raised/50 text-muted-2",
                         )}
                       >
-                        {state}
+                        {STATUS_META[state]?.label ?? state}
                       </span>
                       {i < LIFECYCLE_STATES.length - 1 && <ArrowRight className="h-3 w-3 text-muted-2" />}
                     </div>
@@ -278,7 +278,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                           target === "Retired/Disposed" || target === "Missing/Lost" ? btn.danger : btn.secondary
                         }
                       >
-                        Move to {target}
+                        Move to {STATUS_META[target]?.label ?? target}
                       </button>
                     </form>
                   ))}
@@ -499,7 +499,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
           </Panel>
 
           <Panel>
-            <SectionTitle title="Disposal status" hint="Dual approval gate" />
+            <SectionTitle title="Disposal status" hint="Head of IT approval + signature gate" />
             <div className="divide-y divide-line">
               {asset.disposalRequests.map((d) => (
                 <div key={d.id} className="px-4 py-3">

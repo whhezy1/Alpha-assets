@@ -46,7 +46,7 @@ const TEMPLATE_ROWS = [
     "SN-12345",
     "",
     "",
-    "In Stock",
+    "Available",
     "Excellent",
     "",
     "2026-01-15",
@@ -66,7 +66,7 @@ const TEMPLATE_ROWS = [
     "",
     "",
     "",
-    "In Stock",
+    "Available",
     "Excellent",
     "",
     "2026-02-01",
@@ -424,7 +424,7 @@ export function ImportAssetsModal({
                         <td className="px-3 py-1.5 text-muted">{entry.row.category || "—"}</td>
                         <td className="px-3 py-1.5 text-muted">{entry.row.site || "—"}</td>
                         <td className="px-3 py-1.5 text-muted">{entry.row.serial || "—"}</td>
-                        <td className="px-3 py-1.5 text-muted">{entry.row.status || "In Stock"}</td>
+                        <td className="px-3 py-1.5 text-muted">{entry.row.status || "Available"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -470,7 +470,7 @@ export function ImportAssetsModal({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3">
           <span className="text-[10px] text-muted-2">
-            Imported assets start in <span className="font-medium text-foreground">In Stock</span> unless a
+            Imported assets start as <span className="font-medium text-foreground">Available</span> unless a
             status column is supplied.
           </span>
           <div className="flex items-center gap-2">

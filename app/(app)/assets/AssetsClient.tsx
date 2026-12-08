@@ -21,7 +21,7 @@ import {
   ArrowUpDown,
 } from "lucide-react";
 import { createAsset } from "@/app/actions/assets";
-import { CATEGORY_KIND_LABEL, CURRENCIES } from "@/lib/constants";
+import { CATEGORY_KIND_LABEL, CURRENCIES, STATUS_META } from "@/lib/constants";
 import { dateShort, money } from "@/lib/format";
 import { ImportAssetsModal } from "@/components/ImportAssetsModal";
 import { useToast, queuePendingToast } from "@/components/Toast";
@@ -177,7 +177,7 @@ export default function AssetsClient({
         {[
           { label: "Total", value: stats.total, icon: Boxes, tone: "text-foreground" },
           { label: "Assigned", value: stats.assigned, icon: Laptop, tone: "text-accent" },
-          { label: "In stock", value: stats.inStock, icon: Server, tone: "text-info" },
+          { label: "Available", value: stats.inStock, icon: Server, tone: "text-info" },
           { label: "Under repair", value: stats.repair, icon: Server, tone: "text-warning" },
           { label: "Warranty ≤90d", value: stats.warranty, icon: CalendarClock, tone: "text-warning" },
           { label: "Missing/lost", value: stats.missing, icon: AlertTriangle, tone: "text-danger" },
@@ -217,7 +217,7 @@ export default function AssetsClient({
             <option value="all">All statuses</option>
             {["Ordered", "In Stock", "Assigned", "Under Repair", "Missing/Lost", "Retired/Disposed"].map((s) => (
               <option key={s} value={s}>
-                {s}
+                {STATUS_META[s]?.label ?? s}
               </option>
             ))}
           </select>
@@ -546,7 +546,7 @@ export default function AssetsClient({
                 <Field label="Status">
                   <select name="status" defaultValue="In Stock" className={selectClass}>
                     <option value="Ordered">Ordered</option>
-                    <option value="In Stock">In Stock</option>
+                    <option value="In Stock">Available</option>
                     <option value="Assigned">Assigned</option>
                   </select>
                 </Field>

@@ -1,4 +1,5 @@
 import type { RoleKey } from "./rbac";
+import { STATUS_META } from "./constants";
 import { checkAsset, type AssetQualityInput } from "./asset-quality";
 
 /**
@@ -472,7 +473,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       group: mapped.group,
       icon: mapped.icon,
       title: mapped.title,
-      detail: detailParts.length ? detailParts.join(" · ") : `${log.entityType} · by ${log.actorName}`,
+      detail: detailParts.length ? detailParts.join(" · ").replaceAll("In Stock", "Available") : `${log.entityType} · by ${log.actorName}`,
       href: log.assetId ? `/assets/${log.assetId}` : mapped.href,
       roles: ALL_ROLES,
       actionableBy: ALL_ROLES,
@@ -672,13 +673,15 @@ export function buildActivityFeed(
     const detailParts = [
       str(after.tag),
       str(after.name) ?? str(after.email) ?? str(after.detail),
-      str(after.status) && log.action === "STATUS_CHANGED" ? `→ ${after.status}` : null,
+      str(after.status) && log.action === "STATUS_CHANGED"
+        ? `→ ${STATUS_META[str(after.status) ?? ""]?.label ?? after.status}`
+        : null,
       `by ${log.actorName}`,
     ].filter(Boolean);
     items.push({
       id: `log:${log.id}`,
       title,
-      detail: detailParts.join(" · "),
+      detail: detailParts.join(" · ").replaceAll("In Stock", "Available"),
       href: log.assetId
         ? `/assets/${log.assetId}`
         : (ACTIVITY_HREFS[log.entityType] ?? "/audit-log"),
