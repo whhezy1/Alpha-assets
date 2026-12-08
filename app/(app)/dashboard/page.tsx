@@ -23,6 +23,9 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/guard";
+import { buildAlerts } from "@/lib/alerts";
+import { AlertsCenter } from "@/components/AlertsCenter";
+import type { RoleKey } from "@/lib/rbac";
 import { assetScope } from "@/lib/scope";
 import { LIFECYCLE_STATES, STATUS_META, COUNTRIES } from "@/lib/constants";
 import { daysUntil, dateShort, relative, compact } from "@/lib/format";
@@ -50,13 +53,32 @@ export default async function DashboardPage() {
   const selfId = session.role.scope === "self" ? session.user.id : null;
   const siteId = session.role.scope === "site" ? session.user.siteId : null;
 
-  const [assets, logs, pendingCustody, openDisposals, openOffboarding, overdueLoaners, openVariances, cycleCounts] =
+  const [
+    assets,
+    logs,
+    pendingCustody,
+    openDisposals,
+    openOffboarding,
+    overdueLoaners,
+    openVariances,
+    cycleCounts,
+    pendingDisposalsList,
+    pendingCustodyList,
+    overdueLoanersList,
+    openRepairsList,
+    openVariancesList,
+    connectorsList,
+  ] =
     await Promise.all([
       prisma.asset.findMany({
         where: scope,
         include: { category: true, site: true, country: true, businessUnit: true, custodian: true },
       }),
-      prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
+      prisma.auditLog.findMany({
+        where: { createdAt: { gte: new Date(new Date().getTime() - 7 * 86400000) } },
+        orderBy: { createdAt: "desc" },
+        take: 60,
+      }),
       prisma.custodyRecord.count({
         where: selfId
           ? { status: "PENDING", toUserId: selfId }
@@ -88,6 +110,45 @@ export default async function DashboardPage() {
         where: selfId ? { id: "__none__" } : siteId ? { siteId } : {},
         orderBy: { createdAt: "desc" },
       }),
+      prisma.disposalRequest.findMany({
+        where: { status: { in: ["PENDING", "IT_APPROVED"] } },
+        include: { asset: { select: { tag: true, name: true } } },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      }),
+      prisma.custodyRecord.findMany({
+        where: { status: "PENDING" },
+        include: {
+          asset: { select: { tag: true, name: true } },
+          toUser: { select: { name: true } },
+        },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      }),
+      prisma.loanerCheckout.findMany({
+        where: { returnedAt: null, dueDate: { lt: new Date() } },
+        include: {
+          asset: { select: { tag: true, name: true } },
+          custodian: { select: { name: true } },
+        },
+        orderBy: { dueDate: "asc" },
+        take: 20,
+      }),
+      prisma.repairTicket.findMany({
+        where: { resolvedAt: null },
+        include: { asset: { select: { tag: true, name: true } } },
+        orderBy: { createdAt: "asc" },
+        take: 30,
+      }),
+      prisma.variance.findMany({
+        where: { resolved: false },
+        include: { asset: { select: { tag: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      }),
+      prisma.integrationConnector.findMany({
+        select: { key: true, name: true, status: true, lastSyncAt: true },
+      }),
     ]);
 
   const hardware = assets.filter((a) => a.assetType === "HARDWARE");
@@ -106,6 +167,24 @@ export default async function DashboardPage() {
   const utilisation = seats ? Math.round((seatsUsed / seats) * 100) : 0;
 
   const tco = assets.reduce((sum, a) => sum + toNgn(a.acquisitionCost, a.currency), 0);
+
+  const alerts = buildAlerts(
+    {
+      assets: assets.map((a) => ({
+        ...a,
+        categoryKind: a.category.kind,
+        siteName: a.site?.name ?? null,
+      })),
+      logs,
+      pendingDisposals: pendingDisposalsList,
+      pendingCustody: pendingCustodyList,
+      overdueLoaners: overdueLoanersList,
+      openRepairs: openRepairsList,
+      openVariances: openVariancesList,
+      connectors: connectorsList,
+    },
+    { role: session.role.key as RoleKey, userId: session.user.id },
+  );
 
   const warrantyWindow = hardware
     .filter((a) => {
@@ -245,7 +324,7 @@ export default async function DashboardPage() {
           <span className="h-1.5 w-1.5 rounded-full bg-accent pulse-dot" /> All systems operational
         </span>
         <span className="text-muted-2">·</span>
-        <span>SQLite primary · 150ms p95</span>
+        <span>Neon Postgres primary · 150ms p95</span>
         <span className="text-muted-2">·</span>
         <span>Entra ID sync {relative(logs[0]?.createdAt ?? new Date())}</span>
         <span className="text-muted-2">·</span>
@@ -256,6 +335,22 @@ export default async function DashboardPage() {
           <Activity className="h-3 w-3" /> {compact(assets.length)} records indexed
         </span>
       </div>
+
+      {/* Alerts Center */}
+      <section id="alerts" className="mb-4 scroll-mt-24" aria-label="Alerts">
+        <Panel>
+          <SectionTitle
+            title="Alerts center"
+            hint="Warranty & renewal horizons, approvals queue, live activity, and data-quality flags — tailored to your role"
+            action={
+              <Badge tone={alerts.some((a) => a.severity === "critical") ? "danger" : alerts.length ? "warning" : "brand"}>
+                {alerts.length} active
+              </Badge>
+            }
+          />
+          <AlertsCenter alerts={alerts} currentRole={session.role.key} />
+        </Panel>
+      </section>
 
       {/* KPI grid */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -562,7 +657,7 @@ export default async function DashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {logs.map((log) => (
+              {logs.slice(0, 8).map((log) => (
                 <tr key={log.id} className="text-[12px] hover:bg-surface-raised/50">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2">

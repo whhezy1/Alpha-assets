@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ensureBootstrapAdmin, ensureSeed } from "@/lib/seed";
+import { writeAudit } from "@/lib/audit";
 import { verifyPassword } from "@/lib/password";
 import { ROLE_COOKIE, USER_COOKIE } from "@/lib/session";
 import { safeNextPath } from "@/lib/safe-next";
@@ -39,7 +40,29 @@ export async function POST(req: Request) {
     await ensureBootstrapAdmin();
 
     const user = await prisma.user.findFirst({ where: { email } });
+    // Failed attempts against real accounts are audit-logged so they surface
+    // in the dashboard Alerts Center (Security & system). Unknown emails are
+    // not logged, to avoid noise and account-enumeration signals.
+    const logLoginFailure = async (
+      target: { id: string; name: string; email: string },
+      action: string,
+    ) => {
+      try {
+        await writeAudit({
+          entityType: "User",
+          entityId: target.id,
+          action,
+          actorId: target.id,
+          actorName: target.name,
+          after: { email: target.email },
+        });
+      } catch {
+        // Auditing must never break sign-in.
+      }
+    };
+
     if (!user || !user.active) {
+      if (user) await logLoginFailure(user, "LOGIN_FAILED");
       return NextResponse.json(
         { ok: false, error: "That email or password is not correct. Check your details and try again." },
         { status: 401 },
@@ -52,6 +75,7 @@ export async function POST(req: Request) {
       SELECT "passwordHash" FROM "User" WHERE "id" = ${user.id} LIMIT 1
     `;
     if (!verifyPassword(password, rows[0]?.passwordHash ?? null)) {
+      await logLoginFailure(user, "LOGIN_FAILED");
       return NextResponse.json(
         { ok: false, error: "That email or password is not correct. Check your details and try again." },
         { status: 401 },
@@ -61,6 +85,7 @@ export async function POST(req: Request) {
     // This deployment is scoped to IT leadership only. Other seeded identities
     // remain in the database as asset custodians but cannot sign in.
     if (!SIGN_IN_ROLES.includes(user.role as RoleKey)) {
+      await logLoginFailure(user, "LOGIN_BLOCKED_ROLE");
       return NextResponse.json(
         {
           ok: false,
