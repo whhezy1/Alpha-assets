@@ -33,6 +33,7 @@ export type ManagedAsset = {
   manufacturer: string | null;
   model: string | null;
   custodianId: string | null;
+  externalCustodianId: string | null;
   custodianName: string | null;
   purchaseDate: string | null;
   warrantyExpiry: string | null;
@@ -61,7 +62,9 @@ function toFormState(asset: ManagedAsset): FormState {
     macAddress: asset.macAddress ?? "",
     imei: asset.imei ?? "",
     condition: asset.condition,
-    custodianId: asset.custodianId ?? "none",
+    custodianId: asset.externalCustodianId
+      ? `ext:${asset.externalCustodianId}`
+      : asset.custodianId ?? "none",
     purchaseDate: asset.purchaseDate?.slice(0, 10) ?? "",
     warrantyExpiry: asset.warrantyExpiry?.slice(0, 10) ?? "",
     acquisitionCost: asset.acquisitionCost !== null ? String(asset.acquisitionCost) : "",

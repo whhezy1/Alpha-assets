@@ -81,6 +81,7 @@ export default function AssetsClient({
   categories,
   sites,
   custodians,
+  externalCustodians = [],
   canWrite,
   canFinance,
   openNew,
@@ -89,6 +90,7 @@ export default function AssetsClient({
   categories: Option[];
   sites: Option[];
   custodians: Option[];
+  externalCustodians?: Option[];
   canWrite: boolean;
   canFinance: boolean;
   openNew: boolean;
@@ -568,11 +570,22 @@ export default function AssetsClient({
                 <Field label="Custodian" hint="Required if assigning now">
                   <select name="custodianId" className={selectClass}>
                     <option value="">Unassigned</option>
-                    {custodians.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label}
-                      </option>
-                    ))}
+                    <optgroup label="Account users">
+                      {custodians.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {externalCustodians.length > 0 && (
+                      <optgroup label="External users (no account)">
+                        {externalCustodians.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </Field>
                 {canFinance && (

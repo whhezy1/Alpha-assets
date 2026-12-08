@@ -76,6 +76,29 @@ model User {
   auditLogs         AuditLog[]
 }
 
+/**
+ * A person who can hold assets without having a sign-in account (e.g. a
+ * department head receiving a laptop). Managed from the backend page;
+ * never authenticates. Custody history keeps a holderName snapshot, so
+ * records survive deletion of this profile.
+ */
+model ExternalUser {
+  id         String   @id @default(cuid())
+  firstName  String
+  lastName   String
+  email      String   @unique
+  department String
+  gender     String
+  jobTitle   String?
+  phone      String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  assets         Asset[]        @relation("ExternalCustodian")
+  custodyRecords CustodyRecord[]
+}
+
 model AssetCategory {
   id                 String  @id @default(cuid())
   name               String
@@ -130,6 +153,8 @@ model Asset {
   site           Site?          @relation(fields: [siteId], references: [id])
   custodianId    String?
   custodian      User?          @relation("Custodian", fields: [custodianId], references: [id])
+  externalCustodianId String?
+  externalCustodian ExternalUser? @relation("ExternalCustodian", fields: [externalCustodianId], references: [id], onDelete: SetNull)
   purchaseOrderId String?
   purchaseOrder  PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
   vendorId       String?
@@ -170,8 +195,11 @@ model CustodyRecord {
   asset          Asset    @relation(fields: [assetId], references: [id])
   fromUserId     String?
   fromUser       User?    @relation("CustodyFrom", fields: [fromUserId], references: [id])
-  toUserId       String
-  toUser         User     @relation("CustodyTo", fields: [toUserId], references: [id])
+  toUserId       String?
+  toUser         User?    @relation("CustodyTo", fields: [toUserId], references: [id])
+  externalUserId String?
+  externalUser   ExternalUser? @relation(fields: [externalUserId], references: [id], onDelete: SetNull)
+  holderName     String?
   type           String   @default("HANDOVER")
   status         String   @default("PENDING")
   signedById     String?

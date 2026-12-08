@@ -53,7 +53,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   const session = await requireSession();
   const { id } = await params;
 
-  const [asset, custodians, sitesForEdit] = await Promise.all([
+  const [asset, custodians, sitesForEdit, externalCustodians] = await Promise.all([
     prisma.asset.findUnique({
       where: { id },
       include: {
@@ -62,8 +62,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
         country: true,
         businessUnit: true,
         custodian: true,
+        externalCustodian: true,
         purchaseOrder: { include: { vendor: true } },
-        custody: { include: { toUser: true, fromUser: true, signedBy: true }, orderBy: { createdAt: "desc" } },
+        custody: { include: { toUser: true, fromUser: true, signedBy: true, externalUser: true }, orderBy: { createdAt: "desc" } },
         repairs: { include: { vendor: true, openedBy: true }, orderBy: { createdAt: "desc" } },
         licenseSeats: { include: { user: true }, orderBy: { assignedAt: "desc" } },
         disposalRequests: { orderBy: { createdAt: "desc" } },
@@ -76,6 +77,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
       orderBy: { name: "asc" },
     }),
     prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.externalUser.findMany({
+      where: { active: true },
+      select: { id: true, firstName: true, lastName: true, department: true },
+      orderBy: { lastName: "asc" },
+    }),
   ]);
 
   if (!asset) notFound();
@@ -93,6 +99,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   const canWrite = session.can("asset:write");
   const canFinance = session.can("finance:view");
   const canCustody = session.can("custody:write");
+  const custodianDisplay =
+    asset.custodian?.name ??
+    (asset.externalCustodian
+      ? `${asset.externalCustodian.firstName} ${asset.externalCustodian.lastName}`
+      : null);
 
   const qrDataUrl = await QRCode.toDataURL(asset.tag, {
     margin: 1,
@@ -139,11 +150,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               <span>{asset.category.name}</span>
               <span>·</span>
               <span>{asset.site?.name ?? "Unassigned site"}</span>
-              {asset.custodian && (
+              {custodianDisplay && (
                 <>
                   <span>·</span>
                   <span className="flex items-center gap-1">
-                    <UserRound className="h-3 w-3" /> {asset.custodian.name}
+                    <UserRound className="h-3 w-3" /> {custodianDisplay}
                   </span>
                 </>
               )}
@@ -183,7 +194,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                 ["Country", asset.country?.name ?? "—"],
                 ["Business unit", asset.businessUnit?.name ?? "—"],
                 ["Site", asset.site?.name ?? "—"],
-                ["Custodian", asset.custodian?.name ?? "Unassigned"],
+                ["Custodian", custodianDisplay ?? "Unassigned"],
                 ["Purchase date", asset.purchaseDate ? dateShort(asset.purchaseDate) : "—"],
                 ["Warranty expiry", asset.warrantyExpiry ? dateShort(asset.warrantyExpiry) : "—"],
                 ["Purchase order", asset.purchaseOrder?.poNumber ?? "—"],
@@ -264,11 +275,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                         <Field label="Custodian" className="w-[220px]">
                           <select name="custodianId" required className={selectClass}>
                             <option value="">Select custodian…</option>
-                            {custodians.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.name}
-                              </option>
-                            ))}
+                            <optgroup label="Account users">
+                              {custodians.map((u) => (
+                                <option key={u.id} value={u.id}>
+                                  {u.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                            {externalCustodians.length > 0 && (
+                              <optgroup label="External users (no account)">
+                                {externalCustodians.map((u) => (
+                                  <option key={u.id} value={`ext:${u.id}`}>
+                                    {u.firstName} {u.lastName} · {u.department}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
                           </select>
                         </Field>
                       )}
@@ -337,7 +359,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                       <span className="text-[10px] text-muted-2">{dateTime(c.createdAt)}</span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-muted">
-                      {c.fromUser ? `From ${c.fromUser.name}` : "From IT Store"} → {c.toUser.name}
+                      {c.fromUser ? `From ${c.fromUser.name}` : "From IT Store"} → {c.toUser?.name ?? c.holderName ?? (c.externalUser ? `${c.externalUser.firstName} ${c.externalUser.lastName}` : "—")}
                       {c.signedBy ? ` · signed by ${c.signedBy.name}` : " · awaiting signature"}
                     </p>
                     {c.notes && <p className="mt-0.5 text-[10px] text-muted-2">{c.notes}</p>}
@@ -354,11 +376,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                 <Field label="Assign / transfer to" className="min-w-[200px] flex-1">
                   <select name="toUserId" required className={selectClass}>
                     <option value="">Select custodian…</option>
-                    {custodians.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
+                    <optgroup label="Account users">
+                      {custodians.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {externalCustodians.length > 0 && (
+                      <optgroup label="External users (no account)">
+                        {externalCustodians.map((u) => (
+                          <option key={u.id} value={`ext:${u.id}`}>
+                            {u.firstName} {u.lastName} · {u.department}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </Field>
                 <Field label="Note" className="min-w-[180px] flex-1">
@@ -485,7 +518,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               {[
                 ["Asset registered", true],
                 ["Purchase order linked", Boolean(asset.purchaseOrderId)],
-                ["Custodian assigned", Boolean(asset.custodianId)],
+                ["Custodian assigned", Boolean(asset.custodianId || asset.externalCustodianId)],
                 ["Warranty on file", Boolean(asset.warrantyExpiry)],
                 ["Chain of custody", asset.custody.length > 0],
                 ["Sanitization certificate", Boolean(appliedDisposal)],

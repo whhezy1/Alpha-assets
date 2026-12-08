@@ -15,6 +15,7 @@ export type AssetQualityInput = {
   imei: string | null;
   status: string;
   custodianId: string | null;
+  externalCustodianId?: string | null;
   purchaseDate: Date | null;
   warrantyExpiry: Date | null;
   seats: number | null;
@@ -61,10 +62,10 @@ export function checkAsset(asset: AssetQualityInput, all: AssetQualityInput[]): 
     issues.push("Purchase date is in the future");
   }
 
-  if (asset.status === "Assigned" && !asset.custodianId) {
+  if (asset.status === "Assigned" && !asset.custodianId && !asset.externalCustodianId) {
     issues.push("Assigned but no custodian");
   }
-  if ((asset.status === "In Stock" || asset.status === "Ordered") && asset.custodianId) {
+  if ((asset.status === "In Stock" || asset.status === "Ordered") && (asset.custodianId || asset.externalCustodianId)) {
     issues.push("Available but custodian still set");
   }
 

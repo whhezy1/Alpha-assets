@@ -115,6 +115,53 @@ const DEMO_USER_IDS = [
 async function ensureBootstrapAndCleanup(): Promise<void> {
   await ensureBootstrapAdmin();
 
+  // Sample external holders for pre-existing databases (one-time): created
+  // only when missing; a few admin-held assets then move to the Finance head
+  // so external assignment is demonstrable without manual data entry.
+  const financeHeadBefore = await prisma.externalUser.findUnique({
+    where: { id: "ext_finance_head" },
+    select: { id: true },
+  });
+  await prisma.externalUser.upsert({
+    where: { id: "ext_finance_head" },
+    update: {},
+    create: {
+      id: "ext_finance_head",
+      firstName: "Funke",
+      lastName: "Adeyemi",
+      email: "funke.adeyemi@alphamead.com",
+      department: "Finance",
+      gender: "Female",
+      jobTitle: "Head of Finance",
+    },
+  });
+  await prisma.externalUser.upsert({
+    where: { id: "ext_procurement" },
+    update: {},
+    create: {
+      id: "ext_procurement",
+      firstName: "Ibrahim",
+      lastName: "Musa",
+      email: "ibrahim.musa@alphamead.com",
+      department: "Procurement & Supply Chain",
+      gender: "Male",
+      jobTitle: "Procurement Officer",
+    },
+  });
+  if (!financeHeadBefore) {
+    const three = await prisma.asset.findMany({
+      where: { status: "Assigned", custodianId: BOOTSTRAP_ADMIN_ID, externalCustodianId: null },
+      take: 3,
+      select: { id: true },
+    });
+    for (const a of three) {
+      await prisma.asset.update({
+        where: { id: a.id },
+        data: { custodianId: null, externalCustodianId: "ext_finance_head" },
+      });
+    }
+  }
+
   const found = await prisma.user.findMany({
     where: { OR: [{ id: { in: DEMO_USER_IDS } }, { id: { startsWith: "u_staff_" } }] },
     select: { id: true },
@@ -244,6 +291,30 @@ async function doSeed(): Promise<void> {
     },
   });
 
+  // ---- Sample external holders (people without sign-in accounts) -------
+  await prisma.externalUser.createMany({
+    data: [
+      {
+        id: "ext_finance_head",
+        firstName: "Funke",
+        lastName: "Adeyemi",
+        email: "funke.adeyemi@alphamead.com",
+        department: "Finance",
+        gender: "Female",
+        jobTitle: "Head of Finance",
+      },
+      {
+        id: "ext_procurement",
+        firstName: "Ibrahim",
+        lastName: "Musa",
+        email: "ibrahim.musa@alphamead.com",
+        department: "Procurement & Supply Chain",
+        gender: "Male",
+        jobTitle: "Procurement Officer",
+      },
+    ],
+  });
+
   // ---- Categories ----------------------------------------------------------
   const cats: Record<string, string> = {};
   const categoryDefs: [string, string, string, number][] = [
@@ -359,6 +430,7 @@ async function doSeed(): Promise<void> {
     businessUnitId: string;
     siteId: string;
     custodianId: string | null;
+    externalCustodianId?: string | null;
     purchaseOrderId: string;
     acquisitionCost: number;
     currency: string;
@@ -397,8 +469,14 @@ async function doSeed(): Promise<void> {
       const siteMeta = sites.find((s) => s.id.replace(" ", "") === siteId)!;
       const countryId = siteMeta.countryId;
       const businessUnitId = siteMeta.businessUnitId;
-      const custodianId: string | null =
-        status === "Assigned" || status === "Under Repair" ? ADMIN_ID : null;
+      const useExternalHolder =
+        (status === "Assigned" || status === "Under Repair") && !software && seq % 9 === 0;
+      const custodianId: string | null = useExternalHolder
+        ? null
+        : status === "Assigned" || status === "Under Repair"
+          ? ADMIN_ID
+          : null;
+      const externalCustodianId: string | null = useExternalHolder ? "ext_finance_head" : null;
 
       const monthsAgo = (seq * 7 + t * 5) % 34;
       const purchaseDate = new Date(Date.now() - monthsAgo * 30 * DAY);
@@ -447,6 +525,7 @@ async function doSeed(): Promise<void> {
         businessUnitId,
         siteId,
         custodianId,
+        externalCustodianId,
         purchaseOrderId: pick(["po_1", "po_2", "po_3", "po_4", "po_5", "po_6", "po_7"], t),
         acquisitionCost: software ? Math.round(tpl.unitCost * (seats ?? 1)) : tpl.unitCost,
         currency: tpl.currency,
@@ -463,11 +542,13 @@ async function doSeed(): Promise<void> {
   await prisma.asset.createMany({ data: assetRows });
 
   // ---- Custody records -----------------------------------------------------
-  const assigned = assetRows.filter((a) => a.status === "Assigned" && a.custodianId);
+  const assigned = assetRows.filter((a) => a.status === "Assigned" && (a.custodianId || a.externalCustodianId));
   const custodyRows: {
     id: string;
     assetId: string;
-    toUserId: string;
+    toUserId: string | null;
+    externalUserId?: string;
+    holderName?: string;
     type: string;
     status: string;
     signedById?: string;
@@ -481,10 +562,12 @@ async function doSeed(): Promise<void> {
     custodyRows.push({
       id: `cust_${String(i + 1).padStart(4, "0")}`,
       assetId: a.id,
-      toUserId: a.custodianId!,
+      toUserId: a.custodianId,
+      externalUserId: a.externalCustodianId ?? undefined,
+      holderName: a.externalCustodianId ? "Funke Adeyemi" : undefined,
       type: i % 11 === 0 ? "TRANSFER" : "HANDOVER",
       status: signed ? "SIGNED" : "PENDING",
-      signedById: signed ? a.custodianId! : undefined,
+      signedById: signed ? (a.custodianId ?? ADMIN_ID) : undefined,
       signatureData: signed ? "data:image/svg+xml;base64,c2lnbmVk" : undefined,
       notes: signed ? "Digital custody accepted via SSO confirmation." : "Awaiting custodian signature.",
       createdAt: new Date(a.purchaseDate.getTime() + 3 * DAY),

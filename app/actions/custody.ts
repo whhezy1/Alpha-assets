@@ -14,8 +14,8 @@ function str(fd: FormData, key: string): string | null {
 export async function createHandover(formData: FormData): Promise<void> {
   const session = await requireCan("custody:write");
   const assetId = str(formData, "assetId");
-  const toUserId = str(formData, "toUserId");
-  if (!assetId || !toUserId) throw new Error("Asset and custodian are required.");
+  const rawTo = str(formData, "toUserId");
+  if (!assetId || !rawTo) throw new Error("Asset and custodian are required.");
 
   const asset = await prisma.asset.findUnique({ where: { id: assetId } });
   if (!asset) throw new Error("Asset not found.");
@@ -23,12 +23,31 @@ export async function createHandover(formData: FormData): Promise<void> {
     throw new Error("This asset is not available for custody assignment.");
   }
 
+  // Recipient may be a sign-in account (plain id) or a backend-created
+  // external holder (`ext:<id>`) who has no account.
+  let toUserId: string | null = null;
+  let externalUserId: string | null = null;
+  let holderName: string | null = null;
+  if (rawTo.startsWith("ext:")) {
+    externalUserId = rawTo.slice(4);
+    const ext = await prisma.externalUser.findUnique({ where: { id: externalUserId } });
+    if (!ext?.active) throw new Error("Unknown or inactive external user.");
+    holderName = `${ext.firstName} ${ext.lastName}`.trim();
+  } else {
+    toUserId = rawTo;
+    const recipient = await prisma.user.findUnique({ where: { id: rawTo } });
+    if (!recipient) throw new Error("Unknown custodian.");
+    holderName = recipient.name;
+  }
+
   const record = await prisma.custodyRecord.create({
     data: {
       assetId,
       fromUserId: session.user.id,
       toUserId,
-      type: asset.custodianId ? "TRANSFER" : "HANDOVER",
+      externalUserId,
+      holderName,
+      type: asset.custodianId || asset.externalCustodianId ? "TRANSFER" : "HANDOVER",
       status: "PENDING",
       notes: str(formData, "notes") ?? "Handover awaiting digital signature.",
     },
@@ -42,7 +61,7 @@ export async function createHandover(formData: FormData): Promise<void> {
     actorId: session.user.id,
     actorName: session.user.name,
     ip: await clientIp(),
-    after: { assetId, toUserId, type: record.type, status: "PENDING" },
+    after: { assetId, toUserId, externalUserId, holderName, type: record.type, status: "PENDING" },
   });
 
   revalidatePath("/custody");
@@ -78,7 +97,11 @@ export async function signHandover(formData: FormData): Promise<void> {
 
   await prisma.asset.update({
     where: { id: record.assetId },
-    data: { status: "Assigned", custodianId: record.toUserId },
+    data: {
+      status: "Assigned",
+      custodianId: record.toUserId,
+      externalCustodianId: record.externalUserId,
+    },
   });
 
   await writeAudit({
@@ -89,7 +112,12 @@ export async function signHandover(formData: FormData): Promise<void> {
     actorId: session.user.id,
     actorName: session.user.name,
     ip: await clientIp(),
-    after: { status: "SIGNED", custodianId: record.toUserId, assetStatus: "Assigned" },
+    after: {
+      status: "SIGNED",
+      custodianId: record.toUserId,
+      externalCustodianId: record.externalUserId,
+      assetStatus: "Assigned",
+    },
   });
 
   revalidatePath("/custody");
@@ -109,7 +137,7 @@ export async function returnAsset(formData: FormData): Promise<void> {
 
   await prisma.asset.update({
     where: { id: assetId },
-    data: { status: "In Stock", custodianId: null, condition },
+    data: { status: "In Stock", custodianId: null, externalCustodianId: null, condition },
   });
 
   await prisma.custodyRecord.create({
@@ -117,6 +145,7 @@ export async function returnAsset(formData: FormData): Promise<void> {
       assetId,
       fromUserId: asset.custodianId,
       toUserId: session.user.id,
+      holderName: session.user.name,
       type: "RETURN",
       status: "SIGNED",
       signedById: session.user.id,
@@ -133,7 +162,7 @@ export async function returnAsset(formData: FormData): Promise<void> {
     actorId: session.user.id,
     actorName: session.user.name,
     ip: await clientIp(),
-    before: { status: asset.status, custodianId: asset.custodianId },
+    before: { status: asset.status, custodianId: asset.custodianId, externalCustodianId: asset.externalCustodianId },
     after: { status: "In Stock", condition },
   });
 

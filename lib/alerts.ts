@@ -61,6 +61,7 @@ export type AlertsInput = {
     createdAt: Date;
     asset: { tag: string; name: string } | null;
     toUser: { name: string } | null;
+    holderName?: string | null;
   }>;
   overdueLoaners: Array<{
     id: string;
@@ -229,7 +230,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       group: "Approvals",
       icon: "handshake",
       title: ageDays > 2 ? `Custody signature pending ${ageDays}d` : "Custody signature pending",
-      detail: `${custody.asset?.name ?? "Asset"} (${custody.asset?.tag ?? "—"}) → ${custody.toUser?.name ?? "custodian"}`,
+      detail: `${custody.asset?.name ?? "Asset"} (${custody.asset?.tag ?? "—"}) → ${custody.toUser?.name ?? custody.holderName ?? "custodian"}`,
       href: "/custody",
       roles: ALL_ROLES,
       actionableBy: ALL_ROLES,

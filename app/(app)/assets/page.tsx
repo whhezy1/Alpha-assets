@@ -15,7 +15,7 @@ export default async function AssetsPage({
   const params = await searchParams;
   const openNew = params.new === "1";
 
-  const [assets, categories, sites, custodians] = await Promise.all([
+  const [assets, categories, sites, custodians, externalCustodians] = await Promise.all([
     prisma.asset.findMany({
       where: assetScope(session),
       select: {
@@ -40,6 +40,7 @@ export default async function AssetsPage({
         country: { select: { code: true } },
         businessUnit: { select: { name: true } },
         custodian: { select: { name: true } },
+        externalCustodian: { select: { firstName: true, lastName: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -52,6 +53,11 @@ export default async function AssetsPage({
       where: { role: { in: ["super_admin", "head_of_it", "manager"] } },
       select: { id: true, name: true, site: { select: { name: true } } },
       orderBy: { name: "asc" },
+    }),
+    prisma.externalUser.findMany({
+      where: { active: true },
+      select: { id: true, firstName: true, lastName: true, department: true },
+      orderBy: { lastName: "asc" },
     }),
   ]);
 
@@ -69,7 +75,9 @@ export default async function AssetsPage({
     siteId: a.siteId,
     country: a.country?.code ?? "NG",
     businessUnit: a.businessUnit?.name ?? "—",
-    custodian: a.custodian?.name ?? null,
+    custodian:
+      a.custodian?.name ??
+      (a.externalCustodian ? `${a.externalCustodian.firstName} ${a.externalCustodian.lastName}` : null),
     custodianId: a.custodianId,
     serial: a.serial,
     warrantyExpiry: a.warrantyExpiry ? a.warrantyExpiry.toISOString() : null,
@@ -87,6 +95,10 @@ export default async function AssetsPage({
     id: u.id,
     label: `${u.name}${u.site ? ` · ${u.site.name}` : ""}`,
   }));
+  const externalCustodianOptions: Option[] = externalCustodians.map((u) => ({
+    id: `ext:${u.id}`,
+    label: `${u.firstName} ${u.lastName} · ${u.department}`,
+  }));
 
   return (
     <AssetsClient
@@ -94,6 +106,7 @@ export default async function AssetsPage({
       categories={categoryOptions}
       sites={siteOptions}
       custodians={custodianOptions}
+      externalCustodians={externalCustodianOptions}
       canWrite={session.can("asset:write")}
       canFinance={session.can("finance:view")}
       openNew={openNew}

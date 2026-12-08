@@ -27,6 +27,22 @@ function date(fd: FormData, key: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * Assignment pickers submit one `custodianId` field whose value is either an
+ * account user's id or `ext:<externalUserId>` for a backend-created external
+ * holder. Parse into the mutually-exclusive pair stored on the asset.
+ */
+function parseHolder(value: string | null): {
+  custodianId: string | null;
+  externalCustodianId: string | null;
+} {
+  if (!value || value === "none") return { custodianId: null, externalCustodianId: null };
+  if (value.startsWith("ext:")) {
+    return { custodianId: null, externalCustodianId: value.slice(4) || null };
+  }
+  return { custodianId: value, externalCustodianId: null };
+}
+
 const ALLOWED: Record<string, string[]> = {
   Ordered: ["In Stock"],
   "In Stock": ["Assigned", "Retired/Disposed"],
@@ -62,6 +78,14 @@ export async function createAsset(formData: FormData): Promise<void> {
   if (!category) throw new Error("Unknown category.");
 
   const software = category.kind === "SOFTWARE";
+  const holder = parseHolder(str(formData, "custodianId"));
+  if (holder.externalCustodianId) {
+    const ext = await prisma.externalUser.findUnique({ where: { id: holder.externalCustodianId } });
+    if (!ext?.active) throw new Error("Unknown or inactive external user.");
+  } else if (holder.custodianId) {
+    const holderUser = await prisma.user.findUnique({ where: { id: holder.custodianId } });
+    if (!holderUser) throw new Error("Unknown custodian.");
+  }
   const canFinance = session.can("finance:view");
   const tag = await nextTag();
   const cost = canFinance ? num(formData, "acquisitionCost") : null;
@@ -83,7 +107,8 @@ export async function createAsset(formData: FormData): Promise<void> {
       countryId: site.countryId,
       businessUnitId: site.businessUnitId,
       siteId,
-      custodianId: str(formData, "custodianId"),
+      custodianId: holder.custodianId,
+      externalCustodianId: holder.externalCustodianId,
       acquisitionCost: cost,
       currency: canFinance ? (str(formData, "currency") ?? "NGN") : "NGN",
       purchaseDate: date(formData, "purchaseDate") ?? new Date(),
@@ -149,25 +174,51 @@ export async function transitionAsset(formData: FormData): Promise<void> {
     }
   }
 
-  const before = { status: asset.status, custodianId: asset.custodianId };
-  const custodianId = toStatus === "Assigned" ? (str(formData, "custodianId") ?? asset.custodianId) : asset.custodianId;
+  const before = { status: asset.status, custodianId: asset.custodianId, externalCustodianId: asset.externalCustodianId };
+  const holderRaw = str(formData, "custodianId");
+  const parsedHolder = parseHolder(holderRaw);
+  const custodianId =
+    toStatus === "Assigned" ? (holderRaw ? parsedHolder.custodianId : asset.custodianId) : asset.custodianId;
+  const externalCustodianId =
+    toStatus === "Assigned"
+      ? holderRaw
+        ? parsedHolder.externalCustodianId
+        : asset.externalCustodianId
+      : asset.externalCustodianId;
+  let holderName: string | null = null;
+  if (toStatus === "Assigned" && holderRaw) {
+    if (parsedHolder.externalCustodianId) {
+      const ext = await prisma.externalUser.findUnique({
+        where: { id: parsedHolder.externalCustodianId },
+      });
+      if (!ext?.active) throw new Error("Unknown or inactive external user.");
+      holderName = `${ext.firstName} ${ext.lastName}`.trim();
+    } else if (parsedHolder.custodianId) {
+      const holderUser = await prisma.user.findUnique({ where: { id: parsedHolder.custodianId } });
+      if (!holderUser) throw new Error("Unknown custodian.");
+      holderName = holderUser.name;
+    }
+  }
 
   const updated = await prisma.asset.update({
     where: { id: assetId },
     data: {
       status: toStatus,
       custodianId: toStatus === "In Stock" ? null : custodianId,
+      externalCustodianId: toStatus === "In Stock" ? null : externalCustodianId,
       condition: str(formData, "condition") ?? asset.condition,
     },
   });
 
-  if (toStatus === "Assigned" && custodianId) {
+  if (toStatus === "Assigned" && (custodianId || externalCustodianId)) {
     await prisma.custodyRecord.create({
       data: {
         assetId,
         fromUserId: session.user.id,
         toUserId: custodianId,
-        type: asset.custodianId ? "TRANSFER" : "HANDOVER",
+        externalUserId: externalCustodianId,
+        holderName,
+        type: asset.custodianId || asset.externalCustodianId ? "TRANSFER" : "HANDOVER",
         status: "PENDING",
         notes: str(formData, "note") ?? "Handover created from lifecycle action.",
       },
@@ -183,7 +234,7 @@ export async function transitionAsset(formData: FormData): Promise<void> {
     actorName: session.user.name,
     ip: await clientIp(),
     before,
-    after: { status: updated.status, custodianId: updated.custodianId },
+    after: { status: updated.status, custodianId: updated.custodianId, externalCustodianId: updated.externalCustodianId },
   });
 
   revalidatePath("/assets");
@@ -248,14 +299,19 @@ export async function updateAssetDetails(formData: FormData): Promise<AssetUpdat
   }
 
   let custodianId: string | null = asset.custodianId;
+  let externalCustodianId: string | null = asset.externalCustodianId;
   if (present("custodianId")) {
-    const requested = str(formData, "custodianId");
-    if (!requested || requested === "none") {
-      custodianId = null;
-    } else {
-      const user = await prisma.user.findUnique({ where: { id: requested } });
+    const parsed = parseHolder(str(formData, "custodianId"));
+    custodianId = parsed.custodianId;
+    externalCustodianId = parsed.externalCustodianId;
+    if (parsed.externalCustodianId) {
+      const ext = await prisma.externalUser.findUnique({
+        where: { id: parsed.externalCustodianId },
+      });
+      if (!ext?.active) return fail("Unknown or inactive external user.");
+    } else if (parsed.custodianId) {
+      const user = await prisma.user.findUnique({ where: { id: parsed.custodianId } });
       if (!user) return fail("Unknown custodian.");
-      custodianId = user.id;
     }
   }
 
@@ -339,6 +395,7 @@ export async function updateAssetDetails(formData: FormData): Promise<AssetUpdat
     condition: asset.condition,
     siteId: asset.siteId,
     custodianId: asset.custodianId,
+    externalCustodianId: asset.externalCustodianId,
     purchaseDate: asset.purchaseDate?.toISOString() ?? null,
     warrantyExpiry: asset.warrantyExpiry?.toISOString() ?? null,
     acquisitionCost: asset.acquisitionCost,
@@ -364,6 +421,7 @@ export async function updateAssetDetails(formData: FormData): Promise<AssetUpdat
       countryId,
       businessUnitId,
       custodianId,
+      externalCustodianId,
       purchaseDate,
       warrantyExpiry,
       acquisitionCost,
@@ -396,6 +454,7 @@ export async function updateAssetDetails(formData: FormData): Promise<AssetUpdat
       condition: updated.condition,
       siteId: updated.siteId,
       custodianId: updated.custodianId,
+      externalCustodianId: updated.externalCustodianId,
       purchaseDate: updated.purchaseDate?.toISOString() ?? null,
       warrantyExpiry: updated.warrantyExpiry?.toISOString() ?? null,
       acquisitionCost: updated.acquisitionCost,
@@ -502,10 +561,14 @@ export async function importAssets(rows: ImportRow[]): Promise<ImportResult> {
     };
   }
 
-  const [categories, sites, users] = await Promise.all([
+  const [categories, sites, users, externalUsers] = await Promise.all([
     prisma.assetCategory.findMany(),
     prisma.site.findMany({ include: { country: true } }),
     prisma.user.findMany({ select: { id: true, name: true, email: true } }),
+    prisma.externalUser.findMany({
+      where: { active: true },
+      select: { id: true, firstName: true, lastName: true, email: true },
+    }),
   ]);
 
   const categoryByName = new Map(categories.map((c) => [c.name.trim().toLowerCase(), c]));
@@ -518,6 +581,11 @@ export async function importAssets(rows: ImportRow[]): Promise<ImportResult> {
   users.forEach((user) => {
     userByKey.set(user.email.trim().toLowerCase(), user);
     userByKey.set(user.name.trim().toLowerCase(), user);
+  });
+  const externalByKey = new Map<string, (typeof externalUsers)[number]>();
+  externalUsers.forEach((ext) => {
+    externalByKey.set(ext.email.trim().toLowerCase(), ext);
+    externalByKey.set(`${ext.firstName} ${ext.lastName}`.trim().toLowerCase(), ext);
   });
 
   const year = new Date().getFullYear();
@@ -547,18 +615,21 @@ export async function importAssets(rows: ImportRow[]): Promise<ImportResult> {
       if (!site) throw new Error(`Unknown site “${siteName}”.`);
 
       let custodianId: string | null = null;
+      let externalCustodianId: string | null = null;
       const custodianKey = (row.custodian ?? "").trim().toLowerCase();
       if (custodianKey) {
         const user = userByKey.get(custodianKey);
-        if (!user) throw new Error(`Unknown custodian “${row.custodian}”.`);
-        custodianId = user.id;
+        const ext = user ? null : externalByKey.get(custodianKey);
+        if (!user && !ext) throw new Error(`Unknown custodian “${row.custodian}”.`);
+        if (user) custodianId = user.id;
+        if (ext) externalCustodianId = ext.id;
       }
 
       const software = category.kind === "SOFTWARE";
       const statusInput =
         row.status?.trim().toLowerCase() === "available" ? "In Stock" : row.status;
       const status = pick(statusInput, STATUS_VALUES, "In Stock");
-      if (status === "Assigned" && !custodianId) {
+      if (status === "Assigned" && !custodianId && !externalCustodianId) {
         throw new Error("Custodian email is required when Status is Assigned.");
       }
       const condition = pick(row.condition, CONDITION_VALUES, "Excellent");
@@ -584,6 +655,7 @@ export async function importAssets(rows: ImportRow[]): Promise<ImportResult> {
           businessUnitId: site.businessUnitId,
           siteId: site.id,
           custodianId: status === "Assigned" ? custodianId : null,
+          externalCustodianId: status === "Assigned" ? externalCustodianId : null,
           acquisitionCost: cost,
           currency: canFinance
             ? row.currency?.trim().toUpperCase() || "NGN"

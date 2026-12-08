@@ -26,11 +26,15 @@ import { ApiCatalogue } from "@/components/ApiCatalogue";
 import nextDynamic from "next/dynamic";
 import type { ManagedUser, RoleOption } from "@/components/UserManager";
 import type { AssetOption, ManagedAsset } from "@/components/AssetManager";
+import type { ExternalRow } from "@/components/ExternalUserManager";
 
 // Heavy client panels (dialogs, filters) are code-split out of the initial
 // /api-docs bundle; their data still server-renders through props.
 const UserManager = nextDynamic(() => import("@/components/UserManager").then((m) => m.UserManager));
 const AssetManager = nextDynamic(() => import("@/components/AssetManager").then((m) => m.AssetManager));
+const ExternalUserManager = nextDynamic(() =>
+  import("@/components/ExternalUserManager").then((m) => m.ExternalUserManager),
+);
 import { CopyText } from "@/components/CopyText";
 import { ToastProvider } from "@/components/Toast";
 import { Badge, Panel, btn, cn } from "@/components/ui";
@@ -97,12 +101,13 @@ export default async function ApiDocsPage() {
         select: {
           id: true, tag: true, name: true, assetType: true, status: true, condition: true,
           categoryId: true, serial: true, macAddress: true, imei: true,
-          manufacturer: true, model: true, custodianId: true,
+          manufacturer: true, model: true, custodianId: true, externalCustodianId: true,
           purchaseDate: true, warrantyExpiry: true, acquisitionCost: true, currency: true,
           seats: true, renewalDate: true, notes: true, siteId: true,
           category: { select: { name: true, kind: true } },
           site: { select: { name: true, country: { select: { code: true } } } },
           custodian: { select: { name: true } },
+          externalCustodian: { select: { firstName: true, lastName: true } },
         },
         orderBy: { tag: "asc" },
       }),
@@ -110,6 +115,13 @@ export default async function ApiDocsPage() {
       prisma.site.findMany({
         select: { id: true, name: true, country: { select: { code: true } } },
         orderBy: { name: "asc" },
+      }),
+      prisma.externalUser.findMany({
+        select: {
+          id: true, firstName: true, lastName: true, email: true, department: true,
+          gender: true, jobTitle: true, phone: true, active: true,
+        },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       }),
     ]).catch(() => null),
   ]);
@@ -131,10 +143,11 @@ export default async function ApiDocsPage() {
 
   let managedUsers: ManagedUser[] = [];
   let managedAssets: ManagedAsset[] = [];
+  let managedExternals: ExternalRow[] = [];
   let categoryOptions: AssetOption[] = [];
   let siteOptions: AssetOption[] = [];
   if (managedResult) {
-    const [users, assetsRaw, categoriesRaw, sitesRaw] = managedResult;
+    const [users, assetsRaw, categoriesRaw, sitesRaw, externalsRaw] = managedResult;
     managedUsers = users;
     const issues = assetIssuesMap(assetsRaw);
     managedAssets = assetsRaw.map((asset) => ({
@@ -154,7 +167,12 @@ export default async function ApiDocsPage() {
       manufacturer: asset.manufacturer,
       model: asset.model,
       custodianId: asset.custodianId,
-      custodianName: asset.custodian?.name ?? null,
+      externalCustodianId: asset.externalCustodianId,
+      custodianName:
+        asset.custodian?.name ??
+        (asset.externalCustodian
+          ? `${asset.externalCustodian.firstName} ${asset.externalCustodian.lastName}`
+          : null),
       purchaseDate: asset.purchaseDate?.toISOString() ?? null,
       warrantyExpiry: asset.warrantyExpiry?.toISOString() ?? null,
       acquisitionCost: asset.acquisitionCost,
@@ -166,11 +184,29 @@ export default async function ApiDocsPage() {
     }));
     categoryOptions = categoriesRaw.map((c) => ({ id: c.id, label: c.name, kind: c.kind }));
     siteOptions = sitesRaw.map((s) => ({ id: s.id, label: `${s.name} · ${s.country.code}` }));
+    const heldByExternal = new Map<string, number>();
+    for (const a of assetsRaw) {
+      if (a.externalCustodianId) {
+        heldByExternal.set(a.externalCustodianId, (heldByExternal.get(a.externalCustodianId) ?? 0) + 1);
+      }
+    }
+    managedExternals = externalsRaw.map((u) => ({
+      ...u,
+      assetsHeld: heldByExternal.get(u.id) ?? 0,
+    }));
   }
-  const custodianOptions: AssetOption[] = managedUsers.map((u) => ({
-    id: u.id,
-    label: `${u.name} — ${u.email}`,
-  }));
+  const custodianOptions: AssetOption[] = [
+    ...managedUsers.map((u) => ({
+      id: u.id,
+      label: `${u.name} — ${u.email}`,
+    })),
+    ...managedExternals
+      .filter((u) => u.active)
+      .map((u) => ({
+        id: `ext:${u.id}`,
+        label: `${u.firstName} ${u.lastName} — ${u.email} · External (${u.department})`,
+      })),
+  ];
   const assetsNeedingAttention = managedAssets.filter((a) => a.issues.length > 0).length;
 
   return (
@@ -391,6 +427,35 @@ export default async function ApiDocsPage() {
           </details>
           <ToastProvider>
             <UserManager users={managedUsers} roles={roleOptions} currentUserId={session.user.id} />
+          </ToastProvider>
+        </section>
+
+        {/* External users backend */}
+        <section className="mt-14" aria-label="External user management" id="external-users">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+            Backend · Asset holders
+          </p>
+          <h2 className="mt-1 text-[22px] font-semibold tracking-tight text-foreground">
+            External users — people without accounts
+          </h2>
+          <p className="mb-4 mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            Department heads, contractors, and other staff who receive IT equipment but never sign
+            in. Create them here once, then assign assets and handovers to them from the main web —
+            pickers group them under “External users (no account)”.
+          </p>
+          <details className="mb-4 rounded-xl border border-border bg-surface">
+            <summary className="cursor-pointer list-none px-4 py-2.5 text-[12px] font-medium text-muted">
+              How external users work
+            </summary>
+            <ol className="list-inside list-decimal space-y-1.5 border-t border-border px-4 py-3 text-[12px] leading-relaxed text-muted">
+              <li>Create the person here with first name, last name, email, department, and gender (job title and phone optional).</li>
+              <li>In the main web, they appear in every custodian picker — Register Asset, asset profile assignment, and Custody handovers — under “External users (no account)”.</li>
+              <li>Handovers to them are signed on screen by an IT Manager capturing their signature; the holder&apos;s name is snapshotted onto the custody record.</li>
+              <li>Deletion is blocked while they still hold assets or have a pending handover; after returns, delete frees the record while history keeps the name snapshot.</li>
+            </ol>
+          </details>
+          <ToastProvider>
+            <ExternalUserManager externals={managedExternals} />
           </ToastProvider>
         </section>
 

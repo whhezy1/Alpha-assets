@@ -25,31 +25,37 @@ export default async function CustodyPage() {
       ? { status: "SIGNED", asset: { siteId } }
       : { status: "SIGNED" };
 
-  const [pending, active, returns, people] = await Promise.all([
+  const [pending, active, returns, people, externalPeople] = await Promise.all([
     prisma.custodyRecord.findMany({
       where: pendingWhere,
       include: {
         asset: { include: { category: true, site: true } },
         fromUser: true,
         toUser: true,
+        externalUser: true,
       },
       orderBy: { createdAt: "desc" },
     }),
     prisma.asset.findMany({
       where: activeWhere,
-      include: { category: true, site: true, country: true, custodian: true },
+      include: { category: true, site: true, country: true, custodian: true, externalCustodian: true },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.custodyRecord.findMany({
       where: returnsWhere,
-      include: { asset: true, fromUser: true, toUser: true, signedBy: true },
+      include: { asset: true, fromUser: true, toUser: true, signedBy: true, externalUser: true },
       orderBy: { signedAt: "desc" },
       take: 40,
     }),
     prisma.user.findMany({
-      where: { role: { in: ["staff", "custodian", "engineer", "site_lead", "manager"] } },
-      include: { site: true },
+      where: { role: { in: ["super_admin", "head_of_it", "manager"] } },
+      select: { id: true, name: true, title: true, site: { select: { name: true } } },
       orderBy: { name: "asc" },
+    }),
+    prisma.externalUser.findMany({
+      where: { active: true },
+      select: { id: true, firstName: true, lastName: true, department: true },
+      orderBy: { lastName: "asc" },
     }),
   ]);
 
@@ -63,8 +69,11 @@ export default async function CustodyPage() {
         category: c.asset.category.name,
         site: c.asset.site?.name ?? "—",
         from: c.fromUser?.name ?? "IT Store",
-        to: c.toUser.name,
-        toId: c.toUser.id,
+        to:
+          c.toUser?.name ??
+          c.holderName ??
+          (c.externalUser ? `${c.externalUser.firstName} ${c.externalUser.lastName}` : "—"),
+        toId: c.toUserId ?? `ext:${c.externalUserId}`,
         type: c.type,
         notes: c.notes,
         createdAt: c.createdAt.toISOString(),
@@ -76,7 +85,9 @@ export default async function CustodyPage() {
         category: a.category.name,
         site: a.site?.name ?? "—",
         country: a.country?.code ?? "NG",
-        custodian: a.custodian?.name ?? "—",
+        custodian:
+          a.custodian?.name ??
+          (a.externalCustodian ? `${a.externalCustodian.firstName} ${a.externalCustodian.lastName}` : "—"),
         custodianId: a.custodianId,
         condition: a.condition,
         updatedAt: a.updatedAt.toISOString(),
@@ -87,17 +98,28 @@ export default async function CustodyPage() {
         assetName: c.asset.name,
         type: c.type,
         from: c.fromUser?.name ?? "—",
-        to: c.toUser.name,
+        to:
+          c.toUser?.name ??
+          c.holderName ??
+          (c.externalUser ? `${c.externalUser.firstName} ${c.externalUser.lastName}` : "—"),
         signedBy: c.signedBy?.name ?? null,
         notes: c.notes,
         at: (c.signedAt ?? c.createdAt).toISOString(),
       }))}
-      people={people.map((u) => ({
-        id: u.id,
-        name: u.name,
-        title: u.title ?? "",
-        site: u.site?.name ?? "",
-      }))}
+      people={[
+        ...people.map((u) => ({
+          id: u.id,
+          name: u.name,
+          title: u.title ?? "",
+          site: u.site?.name ?? "",
+        })),
+        ...externalPeople.map((u) => ({
+          id: `ext:${u.id}`,
+          name: `${u.firstName} ${u.lastName}`,
+          title: u.department,
+          site: "",
+        })),
+      ]}
       canWrite={session.can("custody:write")}
       canSign={session.can("custody:sign")}
       currentUserId={session.user.id}
