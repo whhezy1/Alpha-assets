@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { updateAssetDetails } from "@/app/actions/assets";
+import { LIFECYCLE_STATES, STATUS_META } from "@/lib/constants";
 import { Badge, Field, StatusBadge, btn, cn, inputClass, selectClass } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 
@@ -76,21 +77,31 @@ function toFormState(asset: ManagedAsset): FormState {
 }
 
 export function AssetManager({
-  assets,
+  assets: initialAssets,
+  total: initialTotal,
+  attentionCount: initialAttention,
   categories,
   sites,
   custodians,
 }: {
   assets: ManagedAsset[];
+  total: number;
+  attentionCount: number;
   categories: AssetOption[];
   sites: AssetOption[];
   custodians: AssetOption[];
 }) {
   const router = useRouter();
   const toast = useToast();
+  const [assets, setAssets] = useState<ManagedAsset[]>(initialAssets);
+  const [total, setTotal] = useState(initialTotal);
+  const [attentionCount, setAttentionCount] = useState(initialAttention);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 40;
+  const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<ManagedAsset | null>(null);
   const [form, setForm] = useState<FormState>({});
   const [error, setError] = useState("");
@@ -98,22 +109,57 @@ export function AssetManager({
   const [pending, startTransition] = useTransition();
 
   const statuses = useMemo(
-    () => [...new Set(assets.map((a) => a.status))].sort(),
-    [assets],
+    () => [...LIFECYCLE_STATES],
+    [],
   );
-  const attentionCount = useMemo(() => assets.filter((a) => a.issues.length > 0).length, [assets]);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return assets.filter((asset) => {
-      if (attentionOnly && asset.issues.length === 0) return false;
-      if (statusFilter !== "all" && asset.status !== statusFilter) return false;
-      if (!q) return true;
-      return [asset.tag, asset.name, asset.serial, asset.categoryName, asset.siteLabel, asset.custodianName]
-        .filter(Boolean)
-        .some((v) => v!.toLowerCase().includes(q));
-    });
-  }, [assets, query, statusFilter, attentionOnly]);
+  // Server-paginated fetch (debounced) — only one page of assets at a time.
+  const fetchRef = useRef(0);
+  async function fetchPage(nextPage = page) {
+    const ticket = ++fetchRef.current;
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      if (attentionOnly) params.set("attention", "1");
+      params.set("page", String(nextPage));
+      params.set("pageSize", String(pageSize));
+      const res = await fetch(`/api/admin/assets?${params.toString()}`, {
+        headers: { "Cache-Control": "no-store" },
+      });
+      if (!res.ok || ticket !== fetchRef.current) return;
+      const data = (await res.json()) as {
+        assets: ManagedAsset[];
+        total: number;
+        attentionCount: number;
+        page: number;
+      };
+      setAssets(data.assets);
+      setTotal(data.total);
+      setAttentionCount(data.attentionCount);
+      setPage(data.page);
+    } catch {
+      // transient — next filter/page change retries
+    } finally {
+      if (ticket === fetchRef.current) setLoading(false);
+    }
+  }
+
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    setPage(1);
+    const timer = window.setTimeout(() => void fetchPage(1), 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, statusFilter, attentionOnly]);
+
+  const visible = assets;
 
   const selectedCategory = categories.find((c) => c.id === form.categoryId);
   const isSoftware = selectedCategory?.kind === "SOFTWARE" || editing?.assetType === "SOFTWARE";
@@ -144,6 +190,7 @@ export function AssetManager({
       setNotice(`Asset ${editing.tag} updated — the change is now reflected in the main Asset Registry.`);
       toast?.toast({ title: "Asset updated successfully", detail: editing.tag });
       setEditing(null);
+      await fetchPage(page);
       router.refresh();
     });
   }
@@ -176,7 +223,7 @@ export function AssetManager({
           <option value="all">All statuses</option>
           {statuses.map((status) => (
             <option key={status} value={status}>
-              {status}
+              {STATUS_META[status]?.label ?? status}
             </option>
           ))}
         </select>
@@ -264,11 +311,34 @@ export function AssetManager({
           </table>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-muted-2">
-        Showing {visible.length} of {assets.length} assets · {attentionCount} flagged for attention. Edits
-        here write to the same Asset records used by the main web — the Registry, profiles, dashboard,
-        reports and public tracker update immediately, and every change is audit-logged.
-      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-muted-2">
+          Showing {visible.length === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total} assets · {attentionCount} flagged for attention{loading ? " · loading…" : ""}. Edits
+          here write to the same Asset records used by the main web — the Registry, profiles, dashboard,
+          reports and public tracker update immediately, and every change is audit-logged.
+        </p>
+        <div className="flex items-center gap-1.5 text-[11px] text-muted">
+          <button
+            type="button"
+            onClick={() => void fetchPage(Math.max(1, page - 1))}
+            disabled={page === 1 || loading}
+            className={cn(btn.small, "disabled:opacity-40")}
+          >
+            Prev
+          </button>
+          <span className="px-1 tabular">
+            {page} / {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => void fetchPage(Math.min(totalPages, page + 1))}
+            disabled={page === totalPages || loading}
+            className={cn(btn.small, "disabled:opacity-40")}
+          >
+            Next
+          </button>
+        </div>
+      </div>
 
       {editing && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">

@@ -4,13 +4,19 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "./Toast";
 
-const POLL_MS = 20000;
+const BASE_POLL_MS = 20000;
+const MAX_POLL_MS = 90000;
 
 /**
- * Live activity poller for the alerts page. Every 20s it asks
- * /api/activity for audit events newer than the last one seen; new items
- * trigger a toast and a router refresh (recomputing alerts + feed), and
- * mark the bell's green dot as seen since the user is looking at alerts.
+ * Live activity poller for the alerts page. Polls /api/activity for audit
+ * events newer than the last one seen; new items trigger a toast and a
+ * router refresh (recomputing alerts + feed), and mark the bell's green dot
+ * as seen since the user is looking at alerts.
+ *
+ * Scale discipline: hidden tabs never poll, each tick adds ±25% jitter so
+ * hundreds of open tabs don't synchronize on the same instant, consecutive
+ * failures back off exponentially (20s → 90s), and returning to the tab
+ * polls immediately once instead of waiting for the next tick.
  */
 export function LiveActivityPoller({
   userId,
@@ -44,41 +50,71 @@ export function LiveActivityPoller({
     markSeen(lastRef.current);
 
     let cancelled = false;
-    const timer = window.setInterval(async () => {
+    let timer: number | undefined;
+    let failures = 0;
+
+    function schedule() {
+      if (cancelled) return;
+      const backoff = Math.min(MAX_POLL_MS, BASE_POLL_MS * 2 ** failures);
+      const jittered = backoff * (0.75 + Math.random() * 0.5);
+      timer = window.setTimeout(() => void tick(), jittered);
+    }
+
+    async function tick() {
+      if (cancelled) return;
+      // Hidden tab: skip entirely — no request, no wake of a cold instance.
+      if (document.hidden) {
+        schedule();
+        return;
+      }
       try {
         const since = lastRef.current ?? new Date(0).toISOString();
         const res = await fetch(
           `/api/activity?since=${encodeURIComponent(since)}`,
           { headers: { "Cache-Control": "no-store" } },
         );
-        if (!res.ok || cancelled) return;
+        if (!res.ok) throw new Error(`activity poll ${res.status}`);
+        failures = 0;
+        if (cancelled) return;
         const data = (await res.json()) as {
           items?: Array<{ id: string; title: string; detail: string }>;
           latestTimestamp?: string;
         };
         const items = data.items ?? [];
-        if (!items.length || !data.latestTimestamp) return;
-        if (data.latestTimestamp === lastRef.current) return;
-        lastRef.current = data.latestTimestamp;
-        markSeen(data.latestTimestamp);
-        const first = items[0];
-        toastRef.current?.toast({
-          title: first.title,
-          detail:
-            items.length > 1
-              ? `${items.length} new activities · ${first.detail}`
-              : first.detail,
-          tone: "info",
-        });
-        router.refresh();
+        if (items.length && data.latestTimestamp && data.latestTimestamp !== lastRef.current) {
+          lastRef.current = data.latestTimestamp;
+          markSeen(data.latestTimestamp);
+          const first = items[0];
+          toastRef.current?.toast({
+            title: first.title,
+            detail:
+              items.length > 1
+                ? `${items.length} new activities · ${first.detail}`
+                : first.detail,
+            tone: "info",
+          });
+          router.refresh();
+        }
       } catch {
-        // transient poll failures are fine — next tick retries
+        failures = Math.min(3, failures + 1);
       }
-    }, POLL_MS);
+      schedule();
+    }
+
+    // Coming back to the tab: poll promptly (once) rather than after a
+    // possibly long remaining backoff — then resume the normal cadence.
+    function onVisibility() {
+      if (document.hidden || cancelled) return;
+      if (timer !== undefined) window.clearTimeout(timer);
+      void tick();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    schedule();
 
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

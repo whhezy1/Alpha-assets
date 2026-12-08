@@ -74,6 +74,9 @@ model User {
   disposalFinApprove DisposalRequest[]  @relation("DisposalFinApproved")
   disposalSigned    DisposalRequest[]   @relation("DisposalSignedBy")
   auditLogs         AuditLog[]
+
+  @@index([role])
+  @@index([active])
 }
 
 /**
@@ -187,6 +190,13 @@ model Asset {
   @@index([siteId])
   @@index([countryId])
   @@index([categoryId])
+  @@index([warrantyExpiry])
+  @@index([renewalDate])
+  @@index([serial])
+  @@index([custodianId])
+  @@index([externalCustodianId])
+  @@index([purchaseDate])
+  @@index([createdAt])
 }
 
 model CustodyRecord {
@@ -208,6 +218,10 @@ model CustodyRecord {
   notes          String?
   createdAt      DateTime @default(now())
   signedAt       DateTime?
+
+  @@index([status, toUserId])
+  @@index([status, externalUserId])
+  @@index([assetId])
 }
 
 model RepairTicket {
@@ -315,6 +329,9 @@ model DisposalRequest {
   certificateRef  String?
   createdAt      DateTime     @default(now())
   completedAt    DateTime?
+
+  @@index([status])
+  @@index([assetId])
 }
 
 model AuditLog {
@@ -335,6 +352,9 @@ model AuditLog {
 
   @@index([entityType])
   @@index([createdAt])
+  @@index([assetId])
+  @@index([actorId])
+  @@index([action])
 }
 
 model OnboardingTask {

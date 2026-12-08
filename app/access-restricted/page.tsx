@@ -45,19 +45,14 @@ export default async function AccessRestrictedPage() {
             For safety, the backend — user administration, passwords, and the asset checker — is
             limited to <strong className="text-foreground">Super Admin</strong> and{" "}
             <strong className="text-foreground">Head of IT</strong> accounts. Your IT Manager
-            account works normally in the main ITAMS web app; head there to continue managing assets.
+            account works normally in the main ITAMS web app.
           </p>
 
           <div className="mt-6 flex flex-col gap-2">
             {session ? (
-              <>
-                <Link href="/dashboard" className={cn(btn.primary, "w-full")}>
-                  Go to Dashboard <ArrowRight className="h-4 w-4" />
-                </Link>
-                <a href="/api/auth/logout" className={cn(btn.secondary, "w-full")}>
-                  <LogOut className="h-4 w-4" /> Sign in with a different account
-                </a>
-              </>
+              <a href="/api/auth/logout" className={cn(btn.primary, "w-full")}>
+                <LogOut className="h-4 w-4" /> Sign in with a different account
+              </a>
             ) : (
               <Link href="/" className={cn(btn.primary, "w-full")}>
                 Go to sign in <ArrowRight className="h-4 w-4" />

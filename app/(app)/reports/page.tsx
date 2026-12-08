@@ -36,30 +36,53 @@ export default async function ReportsPage() {
   const canFinance = session.can("finance:view");
   const siteId = session.role.scope === "site" ? session.user.siteId : null;
 
-  const [assets, custody, cycleCounts, variances, disposals, connectors] = await Promise.all([
-    prisma.asset.findMany({
-      where: assetScope(session),
-      include: { category: true, site: true, businessUnit: true, country: true },
-      orderBy: { name: "asc" },
-    }),
-    prisma.custodyRecord.findMany({
-      where: siteId ? { asset: { siteId } } : {},
-      select: { status: true },
-    }),
-    prisma.cycleCount.findMany({
-      where: siteId ? { siteId } : {},
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.variance.findMany({
-      where: { resolved: false, ...(siteId ? { cycleCount: { siteId } } : {}) },
-      select: { type: true },
-    }),
-    prisma.disposalRequest.findMany({
-      where: siteId ? { asset: { siteId } } : {},
-      select: { status: true },
-    }),
-    prisma.integrationConnector.findMany({ orderBy: { name: "asc" } }),
-  ]);
+  // Lean columns only (depreciation math needs just these), and status counts
+  // for custody/counts/disposals come from DB groupBy instead of loading
+  // whole tables to count rows in JS.
+  const leanSelect = {
+    assetType: true,
+    status: true,
+    acquisitionCost: true,
+    currency: true,
+    purchaseDate: true,
+    warrantyExpiry: true,
+    renewalDate: true,
+    categoryId: true,
+    siteId: true,
+    businessUnitId: true,
+    category: { select: { name: true, kind: true, depreciationMonths: true } },
+    site: { select: { name: true } },
+    businessUnit: { select: { name: true } },
+    country: { select: { name: true, code: true } },
+  } as const;
+
+  const [assets, custodyGroups, cycleGroups, varianceCount, disposalGroups, connectors] =
+    await Promise.all([
+      prisma.asset.findMany({
+        where: assetScope(session),
+        select: leanSelect,
+        orderBy: { name: "asc" },
+      }),
+      prisma.custodyRecord.groupBy({
+        by: ["status"],
+        where: siteId ? { asset: { siteId } } : {},
+        _count: { _all: true },
+      }),
+      prisma.cycleCount.groupBy({
+        by: ["status"],
+        where: siteId ? { siteId } : {},
+        _count: { _all: true },
+      }),
+      prisma.variance.count({
+        where: { resolved: false, ...(siteId ? { cycleCount: { siteId } } : {}) },
+      }),
+      prisma.disposalRequest.groupBy({
+        by: ["status"],
+        where: siteId ? { asset: { siteId } } : {},
+        _count: { _all: true },
+      }),
+      prisma.integrationConnector.findMany({ orderBy: { name: "asc" } }),
+    ]);
 
   const hardware = assets.filter((a) => a.assetType === "HARDWARE");
   const software = assets.filter((a) => a.assetType === "SOFTWARE");
@@ -163,7 +186,7 @@ export default async function ReportsPage() {
   const byCountry = [...countryMap.values()].sort((a, b) => b.tco - a.tco);
 
   // Aging buckets for hardware
-  const now = Date.now();
+  const now = new Date().getTime();
   const aging = [
     { label: "0 – 12 months", count: 0, cost: 0 },
     { label: "1 – 2 years", count: 0, cost: 0 },
@@ -197,17 +220,22 @@ export default async function ReportsPage() {
     0,
   );
 
-  const signedCustody = custody.filter((c) => c.status === "SIGNED").length;
-  const custodyRate = custody.length ? Math.round((signedCustody / custody.length) * 100) : 100;
-  const completedCounts = cycleCounts.filter((c) => c.status === "COMPLETED").length;
-  const countRate = cycleCounts.length
-    ? Math.round((completedCounts / cycleCounts.length) * 100)
-    : 0;
+  const countOf = (groups: Array<{ status: string; _count: { _all: number } }>, status: string) =>
+    groups.find((g) => g.status === status)?._count._all ?? 0;
+  const totalOf = (groups: Array<{ _count: { _all: number } }>) =>
+    groups.reduce((n, g) => n + g._count._all, 0);
+
+  const signedCustody = countOf(custodyGroups, "SIGNED");
+  const custodyTotal = totalOf(custodyGroups);
+  const custodyRate = custodyTotal ? Math.round((signedCustody / custodyTotal) * 100) : 100;
+  const completedCounts = countOf(cycleGroups, "COMPLETED");
+  const cycleTotal = totalOf(cycleGroups);
+  const countRate = cycleTotal ? Math.round((completedCounts / cycleTotal) * 100) : 0;
   const missingAssets = hardware.filter((a) => a.status === "Missing/Lost").length;
-  const varianceCount = variances.length;
-  const completedDisposals = disposals.filter((d) => d.status === "COMPLETED").length;
-  const disposalCompleteRate = disposals.length
-    ? Math.round((completedDisposals / disposals.length) * 100)
+  const completedDisposals = countOf(disposalGroups, "COMPLETED");
+  const disposalTotal = totalOf(disposalGroups);
+  const disposalCompleteRate = disposalTotal
+    ? Math.round((completedDisposals / disposalTotal) * 100)
     : 100;
   const assignedRate = hardware.length
     ? Math.round(
@@ -252,14 +280,14 @@ export default async function ReportsPage() {
         score: complianceScore,
         custodyRate,
         custodySigned: signedCustody,
-        custodyTotal: custody.length,
+        custodyTotal,
         countRate,
         countsCompleted: completedCounts,
-        countsTotal: cycleCounts.length,
+        countsTotal: cycleTotal,
         missingAssets,
         varianceCount,
         completedDisposals,
-        disposalTotal: disposals.length,
+        disposalTotal,
         assignedRate,
         warrantyLive,
         warrantyExpiring,

@@ -26,6 +26,7 @@ import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/guard";
 import { assetScope } from "@/lib/scope";
 import { buildActivityFeed, buildAlerts, type ActivityItem } from "@/lib/alerts";
+import { normalizeMacAddress } from "@/lib/asset-quality";
 import { AlertsCenter } from "@/components/AlertsCenter";
 import { LiveActivityPoller } from "@/components/LiveActivityPoller";
 import type { RoleKey } from "@/lib/rbac";
@@ -64,7 +65,99 @@ const FEED_TONE: Record<ActivityItem["tone"], string> = {
 export default async function DashboardPage() {
   const session = await requireSession();
   const scope = assetScope(session);
-  const weekAgo = new Date(new Date().getTime() - 7 * 86400000);
+  const nowMs = new Date().getTime();
+  const weekAgo = new Date(nowMs - 7 * 86400000);
+  const horizon20 = new Date(nowMs + 20 * 86400000);
+  const intakeCutoff = new Date(nowMs - 14 * 86400000);
+
+  // Database-side candidate selection: alerts only ever concern assets inside
+  // the 20-day warranty/renewal horizon, seat-pressured software, Missing/Lost
+  // stock, stale Ordered intake, or rows with a data-quality issue. Fetching
+  // the whole estate (with joins) on every alerts load does not scale — so
+  // resolve candidate IDs with indexed `where` filters plus one lean
+  // DQ scan (small scalar columns, no joins), then load full rows only for
+  // the union. Counts inside buildAlerts stay exact because every asset that
+  // can produce an alert is in the candidate set.
+  const [warrantyIds, renewalIds, softwareIds, missingIds, intakeIds, dqScan] =
+    await Promise.all([
+      prisma.asset.findMany({
+        where: { ...scope, assetType: "HARDWARE", warrantyExpiry: { not: null, lte: horizon20 } },
+        select: { id: true },
+      }),
+      prisma.asset.findMany({
+        where: { ...scope, assetType: "SOFTWARE", renewalDate: { not: null, lte: horizon20 } },
+        select: { id: true },
+      }),
+      prisma.asset.findMany({
+        where: { ...scope, assetType: "SOFTWARE", seats: { not: null } },
+        select: { id: true },
+      }),
+      prisma.asset.findMany({
+        where: { ...scope, status: "Missing/Lost" },
+        select: { id: true },
+      }),
+      prisma.asset.findMany({
+        where: { ...scope, status: "Ordered", purchaseDate: { not: null, lt: intakeCutoff } },
+        select: { id: true },
+      }),
+      prisma.asset.findMany({
+        where: scope,
+        select: {
+          id: true,
+          serial: true,
+          macAddress: true,
+          imei: true,
+          purchaseDate: true,
+          warrantyExpiry: true,
+          assetType: true,
+          status: true,
+          custodianId: true,
+          externalCustodianId: true,
+          seats: true,
+          renewalDate: true,
+        },
+      }),
+    ]);
+
+  const serialGroups = new Map<string, string[]>();
+  for (const a of dqScan) {
+    const key = a.serial?.trim().toLowerCase() ?? "";
+    if (!key) continue;
+    const list = serialGroups.get(key) ?? [];
+    list.push(a.id);
+    serialGroups.set(key, list);
+  }
+  const dupSerialIds = [...serialGroups.values()].filter((l) => l.length > 1).flat();
+  const futureLimit = nowMs + 86400000;
+  const dqIds = dqScan
+    .filter((a) => {
+      if (!a.serial?.trim() && a.assetType === "HARDWARE") return true;
+      if (a.macAddress?.trim() && !normalizeMacAddress(a.macAddress)) return true;
+      if (a.imei?.trim() && !/^\d{15}$/.test(a.imei.replace(/\s/g, ""))) return true;
+      if (a.purchaseDate && a.warrantyExpiry && a.warrantyExpiry < a.purchaseDate) return true;
+      if (a.purchaseDate && a.purchaseDate.getTime() > futureLimit) return true;
+      if (a.status === "Assigned" && !a.custodianId && !a.externalCustodianId) return true;
+      if (
+        (a.status === "In Stock" || a.status === "Ordered") &&
+        (a.custodianId || a.externalCustodianId)
+      )
+        return true;
+      if (a.assetType === "SOFTWARE" && (!a.seats || !a.renewalDate)) return true;
+      return false;
+    })
+    .map((a) => a.id);
+
+  const candidateIds = [
+    ...new Set([
+      ...warrantyIds.map((a) => a.id),
+      ...renewalIds.map((a) => a.id),
+      ...softwareIds.map((a) => a.id),
+      ...missingIds.map((a) => a.id),
+      ...intakeIds.map((a) => a.id),
+      ...dupSerialIds,
+      ...dqIds,
+    ]),
+  ];
 
   const [
     assets,
@@ -76,29 +169,32 @@ export default async function DashboardPage() {
     openVariancesList,
     connectorsList,
   ] = await Promise.all([
-    prisma.asset.findMany({
-      where: scope,
-      select: {
-        id: true,
-        tag: true,
-        name: true,
-        assetType: true,
-        status: true,
-        condition: true,
-        serial: true,
-        macAddress: true,
-        imei: true,
-        custodianId: true,
-        purchaseDate: true,
-        warrantyExpiry: true,
-        seats: true,
-        assignedSeats: true,
-        updatedAt: true,
-        renewalDate: true,
-        category: { select: { kind: true } },
-        site: { select: { name: true } },
-      },
-    }),
+    candidateIds.length
+      ? prisma.asset.findMany({
+          where: { id: { in: candidateIds } },
+          select: {
+            id: true,
+            tag: true,
+            name: true,
+            assetType: true,
+            status: true,
+            condition: true,
+            serial: true,
+            macAddress: true,
+            imei: true,
+            custodianId: true,
+            externalCustodianId: true,
+            purchaseDate: true,
+            warrantyExpiry: true,
+            seats: true,
+            assignedSeats: true,
+            updatedAt: true,
+            renewalDate: true,
+            category: { select: { kind: true } },
+            site: { select: { name: true } },
+          },
+        })
+      : Promise.resolve([]),
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 60 }),
     prisma.disposalRequest.findMany({
       where: { status: { in: ["PENDING", "APPROVED"] } },

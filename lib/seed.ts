@@ -63,6 +63,23 @@ function bootstrapAdminPassword(): string {
 }
 
 export async function ensureBootstrapAdmin(): Promise<void> {
+  // Fast path (every cold start): when the bootstrap account already exists
+  // with a password this is two reads and zero writes — scale-to-zero Neon
+  // instances must not pay a write on every boot.
+  const existing = await prisma.user.findUnique({
+    where: { id: BOOTSTRAP_ADMIN_ID },
+    select: { id: true },
+  });
+  if (existing) {
+    const rows = await prisma.$queryRaw<{ passwordHash: string | null }[]>`
+      SELECT "passwordHash" FROM "User" WHERE "id" = ${BOOTSTRAP_ADMIN_ID} LIMIT 1
+    `;
+    if (rows[0]?.passwordHash) return;
+    await prisma.$executeRaw`
+      UPDATE "User" SET "passwordHash" = ${hashPassword(bootstrapAdminPassword())} WHERE "id" = ${BOOTSTRAP_ADMIN_ID}
+    `;
+    return;
+  }
   await prisma.user.upsert({
     where: { id: BOOTSTRAP_ADMIN_ID },
     update: {},
@@ -78,9 +95,6 @@ export async function ensureBootstrapAdmin(): Promise<void> {
       businessUnitId: "bu_fm",
     },
   });
-
-  // Raw SQL keeps this compatible with long-running dev processes that still
-  // hold a Prisma Client generated before the credential column existed.
   const rows = await prisma.$queryRaw<{ passwordHash: string | null }[]>`
     SELECT "passwordHash" FROM "User" WHERE "id" = ${BOOTSTRAP_ADMIN_ID} LIMIT 1
   `;
@@ -122,32 +136,42 @@ async function ensureBootstrapAndCleanup(): Promise<void> {
     where: { id: "ext_finance_head" },
     select: { id: true },
   });
-  await prisma.externalUser.upsert({
-    where: { id: "ext_finance_head" },
-    update: {},
-    create: {
-      id: "ext_finance_head",
-      firstName: "Funke",
-      lastName: "Adeyemi",
-      email: "funke.adeyemi@alphamead.com",
-      department: "Finance",
-      gender: "Female",
-      jobTitle: "Head of Finance",
-    },
-  });
-  await prisma.externalUser.upsert({
+  const procurementBefore = await prisma.externalUser.findUnique({
     where: { id: "ext_procurement" },
-    update: {},
-    create: {
-      id: "ext_procurement",
-      firstName: "Ibrahim",
-      lastName: "Musa",
-      email: "ibrahim.musa@alphamead.com",
-      department: "Procurement & Supply Chain",
-      gender: "Male",
-      jobTitle: "Procurement Officer",
-    },
+    select: { id: true },
   });
+  // Read-only fast path after first boot: skip both upserts when present so
+  // cold instances perform no writes here.
+  if (!financeHeadBefore) {
+    await prisma.externalUser.upsert({
+      where: { id: "ext_finance_head" },
+      update: {},
+      create: {
+        id: "ext_finance_head",
+        firstName: "Funke",
+        lastName: "Adeyemi",
+        email: "funke.adeyemi@alphamead.com",
+        department: "Finance",
+        gender: "Female",
+        jobTitle: "Head of Finance",
+      },
+    });
+  }
+  if (!procurementBefore) {
+    await prisma.externalUser.upsert({
+      where: { id: "ext_procurement" },
+      update: {},
+      create: {
+        id: "ext_procurement",
+        firstName: "Ibrahim",
+        lastName: "Musa",
+        email: "ibrahim.musa@alphamead.com",
+        department: "Procurement & Supply Chain",
+        gender: "Male",
+        jobTitle: "Procurement Officer",
+      },
+    });
+  }
   if (!financeHeadBefore) {
     const three = await prisma.asset.findMany({
       where: { status: "Assigned", custodianId: BOOTSTRAP_ADMIN_ID, externalCustodianId: null },
@@ -212,17 +236,29 @@ async function ensureBootstrapAndCleanup(): Promise<void> {
     await prisma.user.deleteMany({ where: { id: { in: purgeIds } } });
   }
 
-  await prisma.user.updateMany({
+  // Existence checks first: on current databases these counts are zero and
+  // the updateMany writes are skipped entirely (read-only cold starts).
+  const legacyRoleCount = await prisma.user.count({
     where: { role: { notIn: ["super_admin", "head_of_it", "manager"] } },
-    data: { role: "manager" },
   });
+  if (legacyRoleCount > 0) {
+    await prisma.user.updateMany({
+      where: { role: { notIn: ["super_admin", "head_of_it", "manager"] } },
+      data: { role: "manager" },
+    });
+  }
 
   // One-way migration for the Finance-free disposal workflow: legacy
   // dual-approval statuses collapse into APPROVED (awaiting signature).
-  await prisma.disposalRequest.updateMany({
+  const legacyDisposalCount = await prisma.disposalRequest.count({
     where: { status: { in: ["IT_APPROVED", "FINANCE_APPROVED"] } },
-    data: { status: "APPROVED" },
   });
+  if (legacyDisposalCount > 0) {
+    await prisma.disposalRequest.updateMany({
+      where: { status: { in: ["IT_APPROVED", "FINANCE_APPROVED"] } },
+      data: { status: "APPROVED" },
+    });
+  }
 }
 
 async function doSeed(): Promise<void> {

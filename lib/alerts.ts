@@ -1,6 +1,6 @@
 import type { RoleKey } from "./rbac";
 import { STATUS_META } from "./constants";
-import { checkAsset, type AssetQualityInput } from "./asset-quality";
+import { checkAsset, buildDuplicateSerialMap, type AssetQualityInput } from "./asset-quality";
 
 /**
  * Dashboard alerts builder. Pure function: given the dashboard's already
@@ -364,8 +364,9 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
     });
   }
 
+  const dupMap = buildDuplicateSerialMap(input.assets);
   for (const asset of input.assets) {
-    for (const issue of checkAsset(asset, input.assets)) {
+    for (const issue of checkAsset(asset, input.assets, dupMap)) {
       push({
         id: `dq:${asset.id}:${issue}`,
         severity: "warning",

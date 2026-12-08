@@ -20,7 +20,7 @@ import {
   TABLES,
 } from "@/lib/api-catalogue";
 import { ROLES, SIGN_IN_ROLES, type RoleKey } from "@/lib/rbac";
-import { assetIssuesMap } from "@/lib/asset-quality";
+import { fetchAdminAssetsPage } from "@/lib/admin-assets";
 import { Logo } from "@/components/Logo";
 import { ApiCatalogue } from "@/components/ApiCatalogue";
 import nextDynamic from "next/dynamic";
@@ -97,20 +97,8 @@ export default async function ApiDocsPage() {
         select: { id: true, name: true, email: true, role: true, title: true, active: true, avatarHue: true },
         orderBy: { name: "asc" },
       }),
-      prisma.asset.findMany({
-        select: {
-          id: true, tag: true, name: true, assetType: true, status: true, condition: true,
-          categoryId: true, serial: true, macAddress: true, imei: true,
-          manufacturer: true, model: true, custodianId: true, externalCustodianId: true,
-          purchaseDate: true, warrantyExpiry: true, acquisitionCost: true, currency: true,
-          seats: true, renewalDate: true, notes: true, siteId: true,
-          category: { select: { name: true, kind: true } },
-          site: { select: { name: true, country: { select: { code: true } } } },
-          custodian: { select: { name: true } },
-          externalCustodian: { select: { firstName: true, lastName: true } },
-        },
-        orderBy: { tag: "asc" },
-      }),
+      // First checker page only — the rest loads via GET /api/admin/assets.
+      fetchAdminAssetsPage({ page: 1, pageSize: 40 }),
       prisma.assetCategory.findMany({ select: { id: true, name: true, kind: true }, orderBy: { name: "asc" } }),
       prisma.site.findMany({
         select: { id: true, name: true, country: { select: { code: true } } },
@@ -122,6 +110,11 @@ export default async function ApiDocsPage() {
           gender: true, jobTitle: true, phone: true, active: true,
         },
         orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      }),
+      prisma.asset.groupBy({
+        by: ["externalCustodianId"],
+        where: { externalCustodianId: { not: null } },
+        _count: { _all: true },
       }),
     ]).catch(() => null),
   ]);
@@ -146,49 +139,19 @@ export default async function ApiDocsPage() {
   let managedExternals: ExternalRow[] = [];
   let categoryOptions: AssetOption[] = [];
   let siteOptions: AssetOption[] = [];
+  let managedAssetsTotal = 0;
+  let assetsNeedingAttention = 0;
   if (managedResult) {
-    const [users, assetsRaw, categoriesRaw, sitesRaw, externalsRaw] = managedResult;
+    const [users, assetsPage, categoriesRaw, sitesRaw, externalsRaw, externalHoldings] = managedResult;
     managedUsers = users;
-    const issues = assetIssuesMap(assetsRaw);
-    managedAssets = assetsRaw.map((asset) => ({
-      id: asset.id,
-      tag: asset.tag,
-      name: asset.name,
-      assetType: asset.assetType,
-      status: asset.status,
-      condition: asset.condition,
-      categoryId: asset.categoryId,
-      categoryName: asset.category.name,
-      siteId: asset.siteId,
-      siteLabel: asset.site ? `${asset.site.name} · ${asset.site.country.code}` : "—",
-      serial: asset.serial,
-      macAddress: asset.macAddress,
-      imei: asset.imei,
-      manufacturer: asset.manufacturer,
-      model: asset.model,
-      custodianId: asset.custodianId,
-      externalCustodianId: asset.externalCustodianId,
-      custodianName:
-        asset.custodian?.name ??
-        (asset.externalCustodian
-          ? `${asset.externalCustodian.firstName} ${asset.externalCustodian.lastName}`
-          : null),
-      purchaseDate: asset.purchaseDate?.toISOString() ?? null,
-      warrantyExpiry: asset.warrantyExpiry?.toISOString() ?? null,
-      acquisitionCost: asset.acquisitionCost,
-      currency: asset.currency,
-      seats: asset.seats,
-      renewalDate: asset.renewalDate?.toISOString() ?? null,
-      notes: asset.notes,
-      issues: issues.get(asset.id) ?? [],
-    }));
+    managedAssets = assetsPage.assets;
+    managedAssetsTotal = assetsPage.total;
+    assetsNeedingAttention = assetsPage.attentionCount;
     categoryOptions = categoriesRaw.map((c) => ({ id: c.id, label: c.name, kind: c.kind }));
     siteOptions = sitesRaw.map((s) => ({ id: s.id, label: `${s.name} · ${s.country.code}` }));
     const heldByExternal = new Map<string, number>();
-    for (const a of assetsRaw) {
-      if (a.externalCustodianId) {
-        heldByExternal.set(a.externalCustodianId, (heldByExternal.get(a.externalCustodianId) ?? 0) + 1);
-      }
+    for (const g of externalHoldings) {
+      if (g.externalCustodianId) heldByExternal.set(g.externalCustodianId, g._count._all);
     }
     managedExternals = externalsRaw.map((u) => ({
       ...u,
@@ -207,7 +170,6 @@ export default async function ApiDocsPage() {
         label: `${u.firstName} ${u.lastName} — ${u.email} · External (${u.department})`,
       })),
   ];
-  const assetsNeedingAttention = managedAssets.filter((a) => a.issues.length > 0).length;
 
   return (
     <div className="relative min-h-screen bg-background">
@@ -489,6 +451,8 @@ export default async function ApiDocsPage() {
           <ToastProvider>
             <AssetManager
               assets={managedAssets}
+              total={managedAssetsTotal}
+              attentionCount={assetsNeedingAttention}
               categories={categoryOptions}
               sites={siteOptions}
               custodians={custodianOptions}

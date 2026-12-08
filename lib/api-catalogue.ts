@@ -133,6 +133,38 @@ export const HTTP_ENDPOINTS: HttpEndpoint[] = [
     ],
   },
   {
+    id: "admin-assets",
+    group: "Backend Admin",
+    method: "GET",
+    path: "/api/admin/assets?q=&status=&attention=1&page=1&pageSize=40",
+    title: "Backend asset checker (paginated)",
+    description:
+      "Paginated asset list for the backend Assets checker on /api-docs: database-side search/status filtering, optional needs-attention filtering, one page (max 100) per call — the full estate is never shipped to the browser.",
+    access: "Super Admin / Head of IT session (backend only)",
+    secured: true,
+    curl: `curl "${PRODUCTION_BASE_URL}/api/admin/assets?page=1&pageSize=40" \\
+  -H "Cookie: itams_uid=<id>; itams_role=super_admin"`,
+    responses: [
+      "200 { assets, total, attentionCount, page, totalPages, pageSize }",
+      "401 not authenticated",
+      "403 IT Manager (backend restricted)",
+    ],
+  },
+  {
+    id: "audit-export",
+    group: "Reports",
+    method: "GET",
+    path: "/api/audit-log/export?q=&actor=&entity=&action=",
+    title: "Export filtered audit trail as CSV",
+    description:
+      "Downloads the audit events matching the same filters as the Audit Trail page (newest first, capped at 10,000 rows).",
+    access: "Session with auditlog:read",
+    secured: true,
+    curl: `curl -OJ "${PRODUCTION_BASE_URL}/api/audit-log/export?action=CREATED" \\
+  -H "Cookie: itams_uid=<id>; itams_role=manager"`,
+    responses: ["200 text/csv attachment", "401 not authenticated", "403 missing auditlog:read"],
+  },
+  {
     id: "track",
     group: "Public pages",
     method: "GET",

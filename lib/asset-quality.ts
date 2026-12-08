@@ -34,16 +34,40 @@ export function normalizeMacAddress(value: string): string | null {
   return parts.map((part) => part.toUpperCase().padStart(2, "0")).join(":");
 }
 
-export function checkAsset(asset: AssetQualityInput, all: AssetQualityInput[]): string[] {
+export type DuplicateSerialMap = Map<string, Array<{ id: string; tag: string }>>;
+
+/** Normalized-serial → assets carrying it. Built once per scan so duplicate
+ * detection is O(n) instead of an O(n²) find-per-asset. */
+export function buildDuplicateSerialMap(all: AssetQualityInput[]): DuplicateSerialMap {
+  const map: DuplicateSerialMap = new Map();
+  for (const other of all) {
+    const key = (other.serial?.trim().toLowerCase() ?? "");
+    if (!key) continue;
+    const list = map.get(key) ?? [];
+    list.push({ id: other.id, tag: other.tag });
+    map.set(key, list);
+  }
+  return map;
+}
+
+export function checkAsset(
+  asset: AssetQualityInput,
+  all: AssetQualityInput[],
+  dupMap?: DuplicateSerialMap,
+): string[] {
   const issues: string[] = [];
   const serial = asset.serial?.trim() ?? "";
 
   if (serial) {
-    const duplicate = all.find(
-      (other) =>
-        other.id !== asset.id &&
-        (other.serial?.trim().toLowerCase() ?? "") === serial.toLowerCase(),
-    );
+    const key = serial.toLowerCase();
+    const list = dupMap?.get(key);
+    const duplicate = list
+      ? list.find((other) => other.id !== asset.id)
+      : all.find(
+          (other) =>
+            other.id !== asset.id &&
+            (other.serial?.trim().toLowerCase() ?? "") === key,
+        );
     if (duplicate) issues.push(`Duplicate serial — also on ${duplicate.tag}`);
   } else if (asset.assetType === "HARDWARE") {
     issues.push("Missing serial number");
@@ -79,5 +103,6 @@ export function checkAsset(asset: AssetQualityInput, all: AssetQualityInput[]): 
 
 /** Maps every asset id to its issue list (empty array = clean). */
 export function assetIssuesMap(assets: AssetQualityInput[]): Map<string, string[]> {
-  return new Map(assets.map((asset) => [asset.id, checkAsset(asset, assets)]));
+  const dupMap = buildDuplicateSerialMap(assets);
+  return new Map(assets.map((asset) => [asset.id, checkAsset(asset, assets, dupMap)]));
 }

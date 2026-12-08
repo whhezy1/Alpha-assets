@@ -49,36 +49,106 @@ export default async function DashboardPage() {
   const selfId = session.role.scope === "self" ? session.user.id : null;
   const siteId = session.role.scope === "site" ? session.user.siteId : null;
 
+  // Aggregates in the database instead of loading the whole estate:
+  // groupBy counts/sums for KPIs, targeted top-6 queries for the warranty
+  // radar and renewals panels. Scales to thousands of assets × many users.
+  const now = new Date();
+  const inDays = (d: number) => new Date(now.getTime() + d * 86400000);
   const [
-    assets,
+    typeGroups,
+    statusGroups,
+    currencyGroups,
+    seatAgg,
+    warrantyWindow,
+    warranty90,
+    warranty120Count,
+    renewals,
+    renewal30,
+    countryGroups,
+    buGroups,
+    countries,
+    businessUnits,
     logs,
     pendingCustody,
     openDisposals,
     openOffboarding,
     overdueLoaners,
     openVariances,
-    cycleCounts,
+    cycleGroups,
+    completedExpected,
   ] =
     await Promise.all([
-      prisma.asset.findMany({
+      prisma.asset.groupBy({ by: ["assetType"], where: scope, _count: { _all: true } }),
+      prisma.asset.groupBy({
+        by: ["status"],
+        where: { ...scope, assetType: "HARDWARE" },
+        _count: { _all: true },
+      }),
+      prisma.asset.groupBy({
+        by: ["currency"],
         where: scope,
+        _sum: { acquisitionCost: true },
+      }),
+      prisma.asset.aggregate({
+        where: { ...scope, assetType: "SOFTWARE" },
+        _sum: { seats: true, assignedSeats: true },
+      }),
+      prisma.asset.findMany({
+        where: {
+          ...scope,
+          assetType: "HARDWARE",
+          warrantyExpiry: { not: null, gte: now, lte: inDays(120) },
+        },
         select: {
-          id: true,
-          tag: true,
-          name: true,
-          assetType: true,
-          status: true,
-          warrantyExpiry: true,
-          renewalDate: true,
-          seats: true,
-          assignedSeats: true,
-          acquisitionCost: true,
-          currency: true,
-          country: { select: { code: true } },
-          businessUnit: { select: { name: true } },
+          id: true, name: true, tag: true, warrantyExpiry: true,
           site: { select: { name: true } },
         },
+        orderBy: { warrantyExpiry: "asc" },
+        take: 6,
       }),
+      prisma.asset.count({
+        where: {
+          ...scope,
+          assetType: "HARDWARE",
+          warrantyExpiry: { not: null, gte: now, lte: inDays(90) },
+        },
+      }),
+      prisma.asset.count({
+        where: {
+          ...scope,
+          assetType: "HARDWARE",
+          warrantyExpiry: { not: null, gte: now, lte: inDays(120) },
+        },
+      }),
+      prisma.asset.findMany({
+        where: {
+          ...scope,
+          assetType: "SOFTWARE",
+          renewalDate: { not: null, lte: inDays(120) },
+        },
+        select: { id: true, name: true, renewalDate: true, seats: true, assignedSeats: true },
+        orderBy: { renewalDate: "asc" },
+        take: 6,
+      }),
+      prisma.asset.count({
+        where: {
+          ...scope,
+          assetType: "SOFTWARE",
+          renewalDate: { not: null, lte: inDays(30) },
+        },
+      }),
+      prisma.asset.groupBy({
+        by: ["countryId"],
+        where: { ...scope, assetType: "HARDWARE" },
+        _count: { _all: true },
+      }),
+      prisma.asset.groupBy({
+        by: ["businessUnitId"],
+        where: { ...scope, assetType: "HARDWARE" },
+        _count: { _all: true },
+      }),
+      prisma.country.findMany({ select: { id: true, code: true } }),
+      prisma.businessUnit.findMany({ select: { id: true, name: true } }),
       prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
       prisma.custodyRecord.count({
         where: selfId
@@ -107,15 +177,25 @@ export default async function DashboardPage() {
           ...(selfId ? { asset: scope } : siteId ? { cycleCount: { siteId } } : {}),
         },
       }),
-      prisma.cycleCount.findMany({
+      prisma.cycleCount.groupBy({
+        by: ["status"],
         where: selfId ? { id: "__none__" } : siteId ? { siteId } : {},
-        orderBy: { createdAt: "desc" },
+        _count: { _all: true },
+      }),
+      prisma.cycleCount.aggregate({
+        where: {
+          status: "COMPLETED",
+          ...(selfId ? { id: "__none__" } : siteId ? { siteId } : {}),
+        },
+        _sum: { expected: true },
       }),
     ]);
 
-  const hardware = assets.filter((a) => a.assetType === "HARDWARE");
-  const software = assets.filter((a) => a.assetType === "SOFTWARE");
-  const countStatus = (s: string) => hardware.filter((a) => a.status === s).length;
+  const hardwareCount = typeGroups.find((g) => g.assetType === "HARDWARE")?._count._all ?? 0;
+  const softwareCount = typeGroups.find((g) => g.assetType === "SOFTWARE")?._count._all ?? 0;
+  const totalAssets = hardwareCount + softwareCount;
+  const countStatus = (s: string) =>
+    statusGroups.find((g) => g.status === s)?._count._all ?? 0;
 
   const assigned = countStatus("Assigned");
   const inStock = countStatus("In Stock");
@@ -124,53 +204,44 @@ export default async function DashboardPage() {
   const ordered = countStatus("Ordered");
   const retired = countStatus("Retired/Disposed");
 
-  const seats = software.reduce((n, a) => n + (a.seats ?? 0), 0);
-  const seatsUsed = software.reduce((n, a) => n + (a.assignedSeats ?? 0), 0);
+  const seats = seatAgg._sum.seats ?? 0;
+  const seatsUsed = seatAgg._sum.assignedSeats ?? 0;
   const utilisation = seats ? Math.round((seatsUsed / seats) * 100) : 0;
 
-  const tco = assets.reduce((sum, a) => sum + toNgn(a.acquisitionCost, a.currency), 0);
+  const tco = currencyGroups.reduce(
+    (sum, g) => sum + toNgn(g._sum.acquisitionCost ?? 0, g.currency),
+    0,
+  );
 
-  const warrantyWindow = hardware
-    .filter((a) => {
-      const d = daysUntil(a.warrantyExpiry);
-      return d !== null && d >= 0 && d <= 120;
-    })
-    .sort((a, b) => (daysUntil(a.warrantyExpiry) ?? 0) - (daysUntil(b.warrantyExpiry) ?? 0));
-
-  const warranty90 = warrantyWindow.filter((a) => (daysUntil(a.warrantyExpiry) ?? 999) <= 90).length;
-
-  const renewals = software
-    .filter((a) => {
-      const d = daysUntil(a.renewalDate);
-      return d !== null && d <= 120;
-    })
-    .sort((a, b) => (daysUntil(a.renewalDate) ?? 0) - (daysUntil(b.renewalDate) ?? 0));
-
-  const renewal30 = renewals.filter((a) => (daysUntil(a.renewalDate) ?? 999) <= 30).length;
-
+  const countryCodeById = new Map(countries.map((c) => [c.id, c.code]));
+  const countryCountByCode = new Map<string, number>();
+  for (const g of countryGroups) {
+    const code = g.countryId ? countryCodeById.get(g.countryId) : undefined;
+    if (code) countryCountByCode.set(code, (countryCountByCode.get(code) ?? 0) + g._count._all);
+  }
   const countryCounts = COUNTRIES.map((c) => ({
     ...c,
-    count: hardware.filter((a) => a.country?.code === c.code).length,
+    count: countryCountByCode.get(c.code) ?? 0,
   }));
   const maxCountry = Math.max(1, ...countryCounts.map((c) => c.count));
 
-  const buCounts = Object.values(
-    hardware.reduce<Record<string, { name: string; count: number }>>((acc, a) => {
-      const name = a.businessUnit?.name ?? "Unassigned";
-      acc[name] = acc[name] ?? { name, count: 0 };
-      acc[name].count += 1;
-      return acc;
-    }, {}),
-  ).sort((a, b) => b.count - a.count);
+  const buNameById = new Map(businessUnits.map((b) => [b.id, b.name]));
+  const buCounts = buGroups
+    .map((g) => ({
+      name: (g.businessUnitId ? buNameById.get(g.businessUnitId) : undefined) ?? "Unassigned",
+      count: g._count._all,
+    }))
+    .sort((a, b) => b.count - a.count);
 
-  const completedCounts = cycleCounts.filter((c) => c.status === "COMPLETED");
-  const expectedTotal = completedCounts.reduce((n, c) => n + c.expected, 0);
+  const completedCount = cycleGroups.find((g) => g.status === "COMPLETED")?._count._all ?? 0;
+  const inProgressCount = cycleGroups.find((g) => g.status === "IN_PROGRESS")?._count._all ?? 0;
+  const expectedTotal = completedExpected._sum.expected ?? 0;
   const varianceRate = expectedTotal ? ((openVariances / expectedTotal) * 100).toFixed(1) : "0.0";
 
   const statusRows = LIFECYCLE_STATES.map((s) => ({
     status: s,
     count: countStatus(s),
-    pct: hardware.length ? Math.round((countStatus(s) / hardware.length) * 100) : 0,
+    pct: hardwareCount ? Math.round((countStatus(s) / Math.max(1, hardwareCount)) * 100) : 0,
   }));
 
   const firstName = session.user.name.split(" ")[0];
@@ -275,7 +346,7 @@ export default async function DashboardPage() {
           <BadgeCheck className="h-3 w-3 text-brand" /> ISO 9001:2015 controls active
         </span>
         <span className="ml-auto hidden items-center gap-1 sm:flex">
-          <Activity className="h-3 w-3" /> {compact(assets.length)} records indexed
+          <Activity className="h-3 w-3" /> {compact(totalAssets)} records indexed
         </span>
       </div>
 
@@ -284,15 +355,15 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Total tracked assets"
-          value={compact(assets.length)}
-          sub={`${hardware.length} hardware · ${software.length} entitlements`}
+          value={compact(totalAssets)}
+          sub={`${hardwareCount} hardware · ${softwareCount} entitlements`}
           icon={<Boxes />}
           tone="brand"
         />
         <StatCard
           label="Assigned to custodians"
           value={assigned}
-          sub={`${Math.round((assigned / Math.max(1, hardware.length)) * 100)}% of hardware estate`}
+          sub={`${Math.round((assigned / Math.max(1, hardwareCount)) * 100)}% of hardware estate`}
           icon={<CheckCircle2 />}
           tone="brand"
         />
@@ -320,7 +391,7 @@ export default async function DashboardPage() {
         <StatCard
           label="Warranty ≤ 90 days"
           value={warranty90}
-          sub={`${warrantyWindow.length} within 120-day refresh window`}
+          sub={`${warranty120Count} within 120-day refresh window`}
           icon={<CalendarClock />}
           tone="warning"
         />
@@ -345,7 +416,7 @@ export default async function DashboardPage() {
         <Panel className="xl:col-span-2">
           <SectionTitle
             title="Lifecycle distribution"
-            hint={`${hardware.length} hardware assets across the strict six-state machine`}
+            hint={`${hardwareCount} hardware assets across the strict six-state machine`}
             action={
               <Link href="/assets" className={btn.ghost}>
                 Open registry <ArrowUpRight className="h-3.5 w-3.5" />
@@ -359,7 +430,7 @@ export default async function DashboardPage() {
                   <div
                     key={row.status}
                     style={{
-                      width: `${(row.count / Math.max(1, hardware.length)) * 100}%`,
+                      width: `${(row.count / Math.max(1, hardwareCount)) * 100}%`,
                       backgroundColor: STATUS_META[row.status]?.dot,
                     }}
                     title={`${STATUS_META[row.status]?.label ?? row.status}: ${row.count}`}
@@ -408,7 +479,7 @@ export default async function DashboardPage() {
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-muted-2">Cycle counts</p>
                 <p className="mt-1 text-[15px] font-semibold text-foreground">
-                  {completedCounts.length} complete · {cycleCounts.filter((c) => c.status === "IN_PROGRESS").length} live
+                  {completedCount} complete · {inProgressCount} live
                 </p>
               </div>
               <div>

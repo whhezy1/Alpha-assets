@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   Search,
@@ -65,6 +65,15 @@ export type AssetRow = {
 
 export type Option = { id: string; label: string; kind?: string };
 
+export type AssetStats = {
+  total: number;
+  assigned: number;
+  inStock: number;
+  repair: number;
+  warranty: number;
+  missing: number;
+};
+
 const FLAGS: Record<string, string> = { NG: "🇳🇬", GH: "🇬🇭", CI: "🇨🇮" };
 
 function SubmitBtn({ label }: { label: string }) {
@@ -78,6 +87,16 @@ function SubmitBtn({ label }: { label: string }) {
 
 export default function AssetsClient({
   rows,
+  total,
+  stats,
+  page: currentPage,
+  totalPages,
+  pageSize,
+  initialQuery = "",
+  initialStatus = "all",
+  initialKind = "all",
+  initialCountry = "all",
+  initialSite = "all",
   categories,
   sites,
   custodians,
@@ -87,6 +106,16 @@ export default function AssetsClient({
   openNew,
 }: {
   rows: AssetRow[];
+  total: number;
+  stats: AssetStats;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  initialQuery?: string;
+  initialStatus?: string;
+  initialKind?: string;
+  initialCountry?: string;
+  initialSite?: string;
   categories: Option[];
   sites: Option[];
   custodians: Option[];
@@ -99,53 +128,63 @@ export default function AssetsClient({
   const toast = useToast();
   const [modalOpen, setModalOpen] = useState(openNew);
   const [importOpen, setImportOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
-  const [kind, setKind] = useState("all");
-  const [country, setCountry] = useState("all");
-  const [site, setSite] = useState("all");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  // Filters live in the URL (server-side pagination); local state mirrors the
+  // inputs and pushes changes back through router.replace, debounced for text.
+  const [query, setQuery] = useState(initialQuery);
+  const [status, setStatus] = useState(initialStatus);
+  const [kind, setKind] = useState(initialKind);
+  const [country, setCountry] = useState(initialCountry);
+  const [site, setSite] = useState(initialSite);
   const [selectedCategory, setSelectedCategory] = useState(categories[0]?.id ?? "");
   const formRef = useRef<HTMLFormElement>(null);
 
   const selectedCat = categories.find((c) => c.id === selectedCategory);
   const isSoftware = selectedCat?.kind === "SOFTWARE";
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (status !== "all" && r.status !== status) return false;
-      if (kind !== "all" && r.categoryKind !== kind) return false;
-      if (country !== "all" && r.country !== country) return false;
-      if (site !== "all" && r.siteId !== site) return false;
-      if (!q) return true;
-      return (
-        r.tag.toLowerCase().includes(q) ||
-        r.name.toLowerCase().includes(q) ||
-        (r.serial ?? "").toLowerCase().includes(q) ||
-        (r.custodian ?? "").toLowerCase().includes(q) ||
-        r.site.toLowerCase().includes(q)
-      );
-    });
-  }, [rows, query, status, kind, country, site]);
+  function applyFilters(next: {
+    query?: string;
+    status?: string;
+    kind?: string;
+    country?: string;
+    site?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    const params = new URLSearchParams();
+    const q = (next.query ?? query).trim();
+    const st = next.status ?? status;
+    const kd = next.kind ?? kind;
+    const co = next.country ?? country;
+    const si = next.site ?? site;
+    const pg = next.page ?? 1;
+    const ps = next.pageSize ?? pageSize;
+    if (q) params.set("q", q);
+    if (st && st !== "all") params.set("status", st);
+    if (kd && kd !== "all") params.set("kind", kd);
+    if (co && co !== "all") params.set("country", co);
+    if (si && si !== "all") params.set("site", si);
+    if (pg > 1) params.set("page", String(pg));
+    if (ps !== 20) params.set("pageSize", String(ps));
+    const qs = params.toString();
+    router.replace(qs ? `/assets?${qs}` : "/assets", { scroll: false });
+  }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const current = Math.min(page, totalPages);
-  const paged = filtered.slice((current - 1) * pageSize, current * pageSize);
+  // Debounce free-text search so typing does not hammer the server per key.
+  const debounceRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (query === initialQuery) return;
+    window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => applyFilters({ query, page: 1 }), 350);
+    return () => window.clearTimeout(debounceRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
-  const stats = {
-    total: rows.length,
-    assigned: rows.filter((r) => r.status === "Assigned").length,
-    inStock: rows.filter((r) => r.status === "In Stock").length,
-    repair: rows.filter((r) => r.status === "Under Repair").length,
-    warranty: rows.filter((r) => r.warrantyDays !== null && r.warrantyDays >= 0 && r.warrantyDays <= 90).length,
-    missing: rows.filter((r) => r.status === "Missing/Lost").length,
-  };
+  const paged = rows;
+  const current = currentPage;
 
   function closeModal() {
     setModalOpen(false);
-    if (openNew) router.replace("/assets");
+    if (openNew) applyFilters({ page: currentPage });
   }
 
   const filtersActive = status !== "all" || kind !== "all" || country !== "all" || site !== "all" || query;
@@ -200,10 +239,7 @@ export default function AssetsClient({
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-2" />
             <input
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setQuery(e.target.value)}
               placeholder="Search tag, name, serial, custodian…"
               className={cn(inputClass, "pl-8")}
             />
@@ -212,7 +248,7 @@ export default function AssetsClient({
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
-              setPage(1);
+              applyFilters({ status: e.target.value, page: 1 });
             }}
             className={cn(selectClass, "w-auto min-w-[130px]")}
           >
@@ -227,7 +263,7 @@ export default function AssetsClient({
             value={kind}
             onChange={(e) => {
               setKind(e.target.value);
-              setPage(1);
+              applyFilters({ kind: e.target.value, page: 1 });
             }}
             className={cn(selectClass, "w-auto min-w-[150px]")}
           >
@@ -242,7 +278,7 @@ export default function AssetsClient({
             value={country}
             onChange={(e) => {
               setCountry(e.target.value);
-              setPage(1);
+              applyFilters({ country: e.target.value, page: 1 });
             }}
             className={cn(selectClass, "w-auto min-w-[110px]")}
           >
@@ -255,7 +291,7 @@ export default function AssetsClient({
             value={site}
             onChange={(e) => {
               setSite(e.target.value);
-              setPage(1);
+              applyFilters({ site: e.target.value, page: 1 });
             }}
             className={cn(selectClass, "w-auto min-w-[150px]")}
           >
@@ -275,7 +311,7 @@ export default function AssetsClient({
                 setKind("all");
                 setCountry("all");
                 setSite("all");
-                setPage(1);
+                router.replace("/assets", { scroll: false });
               }}
               className={btn.ghost}
             >
@@ -283,7 +319,7 @@ export default function AssetsClient({
             </button>
           )}
           <span className="ml-auto flex items-center gap-1 text-[11px] text-muted-2">
-            <Filter className="h-3 w-3" /> {filtered.length} results
+            <Filter className="h-3 w-3" /> {total} results
           </span>
         </div>
 
@@ -416,16 +452,13 @@ export default function AssetsClient({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-[11px] text-muted">
           <span>
-            Showing {filtered.length === 0 ? 0 : (current - 1) * pageSize + 1}–
-            {Math.min(current * pageSize, filtered.length)} of {filtered.length}
+            Showing {total === 0 ? 0 : (current - 1) * pageSize + 1}–
+            {Math.min(current * pageSize, total)} of {total}
           </span>
           <div className="flex items-center gap-1.5">
             <select
               value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setPage(1);
-              }}
+              onChange={(e) => applyFilters({ pageSize: Number(e.target.value), page: 1 })}
               className="h-7 rounded-md border border-border bg-white px-1.5 text-[11px]"
             >
               {[20, 50, 100].map((n) => (
@@ -436,7 +469,7 @@ export default function AssetsClient({
             </select>
             <button
               type="button"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => applyFilters({ page: Math.max(1, current - 1) })}
               disabled={current === 1}
               className={cn(btn.small, "disabled:opacity-40")}
             >
@@ -447,7 +480,7 @@ export default function AssetsClient({
             </span>
             <button
               type="button"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => applyFilters({ page: Math.min(totalPages, current + 1) })}
               disabled={current === totalPages}
               className={cn(btn.small, "disabled:opacity-40")}
             >

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { prisma } from "./db";
 import { ensureSeed } from "./seed";
@@ -26,7 +27,7 @@ export type Session = {
 export const ROLE_COOKIE = "itams_role";
 export const USER_COOKIE = "itams_uid";
 
-export async function getSession(): Promise<Session | null> {
+export const getSession = cache(async (): Promise<Session | null> => {
   await ensureSeed();
   const jar = await cookies();
   const roleKey = jar.get(ROLE_COOKIE)?.value;
@@ -75,4 +76,4 @@ export async function getSession(): Promise<Session | null> {
     role,
     can: (permission) => role.permissions.includes(permission),
   };
-}
+});

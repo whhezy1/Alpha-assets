@@ -1,10 +1,18 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/guard";
 import { assetScope } from "@/lib/scope";
 import { daysUntil } from "@/lib/format";
-import AssetsClient, { type AssetRow, type Option } from "./AssetsClient";
+import AssetsClient, { type AssetRow, type AssetStats, type Option } from "./AssetsClient";
 
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZES = [20, 50, 100];
+
+function param(params: Record<string, string | string[] | undefined>, key: string): string {
+  const v = params[key];
+  return typeof v === "string" ? v : v?.[0] ?? "";
+}
 
 export default async function AssetsPage({
   searchParams,
@@ -15,9 +23,55 @@ export default async function AssetsPage({
   const params = await searchParams;
   const openNew = params.new === "1";
 
-  const [assets, categories, sites, custodians, externalCustodians] = await Promise.all([
+  // Server-side search/filter/pagination via URL params (?q=&status=&kind=
+  // &country=&site=&page=&pageSize=). The browser receives one page of rows
+  // (default 20) plus an exact filtered count — never the whole estate — so
+  // the registry stays fast at thousands of assets and hundreds of users.
+  const q = param(params, "q").trim();
+  const statusParam = param(params, "status");
+  const kind = param(params, "kind");
+  const country = param(params, "country");
+  const site = param(params, "site");
+  const requestedPage = Math.max(1, Number.parseInt(param(params, "page") || "1", 10) || 1);
+  const pageSizeRaw = Number.parseInt(param(params, "pageSize") || "20", 10);
+  const pageSize = PAGE_SIZES.includes(pageSizeRaw) ? pageSizeRaw : 20;
+
+  const scope = assetScope(session);
+  const where: Prisma.AssetWhereInput = { ...scope };
+  if (statusParam && statusParam !== "all") {
+    where.status = statusParam === "Available" ? "In Stock" : statusParam;
+  }
+  if (kind && kind !== "all") where.category = { kind };
+  if (country && country !== "all") where.country = { code: country };
+  if (site && site !== "all") where.siteId = site;
+  if (q) {
+    where.OR = [
+      { tag: { contains: q, mode: "insensitive" } },
+      { name: { contains: q, mode: "insensitive" } },
+      { serial: { contains: q, mode: "insensitive" } },
+      { custodian: { name: { contains: q, mode: "insensitive" } } },
+      { externalCustodian: { firstName: { contains: q, mode: "insensitive" } } },
+      { externalCustodian: { lastName: { contains: q, mode: "insensitive" } } },
+      { site: { name: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+
+  const now = new Date().getTime();
+  const warranty90End = new Date(now + 90 * 86400000);
+
+  const [
+    total,
+    assets,
+    categories,
+    sites,
+    custodians,
+    externalCustodians,
+    statusGroups,
+    warrantyCount,
+  ] = await Promise.all([
+    prisma.asset.count({ where }),
     prisma.asset.findMany({
-      where: assetScope(session),
+      where,
       select: {
         id: true,
         tag: true,
@@ -43,6 +97,8 @@ export default async function AssetsPage({
         externalCustodian: { select: { firstName: true, lastName: true } },
       },
       orderBy: { createdAt: "desc" },
+      skip: (requestedPage - 1) * pageSize,
+      take: pageSize,
     }),
     prisma.assetCategory.findMany({ select: { id: true, name: true, kind: true }, orderBy: { name: "asc" } }),
     prisma.site.findMany({
@@ -59,7 +115,32 @@ export default async function AssetsPage({
       select: { id: true, firstName: true, lastName: true, department: true },
       orderBy: { lastName: "asc" },
     }),
+    // Header tiles are estate-wide (scoped), computed in the DB.
+    prisma.asset.groupBy({
+      by: ["status"],
+      where: scope,
+      _count: { _all: true },
+    }),
+    prisma.asset.count({
+      where: {
+        ...scope,
+        warrantyExpiry: { not: null, gte: new Date(now), lte: warranty90End },
+      },
+    }),
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+
+  const byStatus = new Map(statusGroups.map((g) => [g.status, g._count._all]));
+  const stats: AssetStats = {
+    total: statusGroups.reduce((sum, g) => sum + g._count._all, 0),
+    assigned: byStatus.get("Assigned") ?? 0,
+    inStock: byStatus.get("In Stock") ?? 0,
+    repair: byStatus.get("Under Repair") ?? 0,
+    warranty: warrantyCount,
+    missing: byStatus.get("Missing/Lost") ?? 0,
+  };
 
   const rows: AssetRow[] = assets.map((a) => ({
     id: a.id,
@@ -103,6 +184,16 @@ export default async function AssetsPage({
   return (
     <AssetsClient
       rows={rows}
+      total={total}
+      stats={stats}
+      page={page}
+      totalPages={totalPages}
+      pageSize={pageSize}
+      initialQuery={q}
+      initialStatus={statusParam || "all"}
+      initialKind={kind || "all"}
+      initialCountry={country || "all"}
+      initialSite={site || "all"}
       categories={categoryOptions}
       sites={siteOptions}
       custodians={custodianOptions}

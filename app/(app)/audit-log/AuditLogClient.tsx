@@ -1,7 +1,9 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { auditQueryString } from "@/lib/audit-filter";
 import {
   ScrollText,
   Search,
@@ -18,18 +20,7 @@ import {
   Globe2,
   X,
 } from "lucide-react";
-import { csvEscape } from "@/lib/format";
-import {
-  Avatar,
-  Badge,
-  Field,
-  PageHeader,
-  Panel,
-  btn,
-  cn,
-  inputClass,
-  selectClass,
-} from "@/components/ui";
+import { Avatar, Badge, Field, PageHeader, Panel, btn, cn, inputClass, selectClass } from "@/components/ui";
 
 type LogRow = {
   id: string;
@@ -77,48 +68,74 @@ function pretty(json: string | null): string | null {
   }
 }
 
-const PAGE = 40;
-
 export function AuditLogClient({
   logs,
+  total,
+  totalEvents,
+  distinctActors,
+  page,
+  totalPages,
+  initialQuery = "",
+  initialActor = "all",
+  initialEntity = "all",
+  initialAction = "all",
   actors,
   entities,
   actions,
   canExport,
 }: {
   logs: LogRow[];
+  total: number;
+  totalEvents: number;
+  distinctActors: number;
+  page: number;
+  totalPages: number;
+  initialQuery?: string;
+  initialActor?: string;
+  initialEntity?: string;
+  initialAction?: string;
   actors: string[];
   entities: string[];
   actions: string[];
   canExport: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const [actor, setActor] = useState("all");
-  const [entity, setEntity] = useState("all");
-  const [action, setAction] = useState("all");
+  const router = useRouter();
+  const [query, setQuery] = useState(initialQuery);
+  const [actor, setActor] = useState(initialActor);
+  const [entity, setEntity] = useState(initialEntity);
+  const [action, setAction] = useState(initialAction);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [limit, setLimit] = useState(PAGE);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return logs.filter((log) => {
-      if (actor !== "all" && log.actorName !== actor) return false;
-      if (entity !== "all" && log.entityType !== entity) return false;
-      if (action !== "all" && log.action !== action) return false;
-      if (!q) return true;
-      return (
-        log.action.toLowerCase().includes(q) ||
-        log.entityType.toLowerCase().includes(q) ||
-        log.entityId.toLowerCase().includes(q) ||
-        log.actorName.toLowerCase().includes(q) ||
-        log.ip.toLowerCase().includes(q) ||
-        (log.afterJson ?? "").toLowerCase().includes(q) ||
-        (log.beforeJson ?? "").toLowerCase().includes(q)
-      );
+  // Server-side filtering/pagination: controls write URL params and the
+  // server returns exactly one page of 40 events.
+  function applyFilters(next: {
+    q?: string;
+    actor?: string;
+    entity?: string;
+    action?: string;
+    page?: number;
+  }) {
+    const qs = auditQueryString({
+      q: next.q ?? query,
+      actor: next.actor ?? actor,
+      entity: next.entity ?? entity,
+      action: next.action ?? action,
+      page: next.page ?? 1,
     });
-  }, [logs, query, actor, entity, action]);
+    router.replace(`/audit-log${qs}`, { scroll: false });
+  }
 
-  const visible = filtered.slice(0, limit);
+  const debounceRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (query === initialQuery) return;
+    window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => applyFilters({ q: query, page: 1 }), 350);
+    return () => window.clearTimeout(debounceRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  const visible = logs;
+  const filteredCount = total;
 
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -134,35 +151,11 @@ export function AuditLogClient({
     setActor("all");
     setEntity("all");
     setAction("all");
-    setLimit(PAGE);
+    router.replace("/audit-log", { scroll: false });
   }
 
-  function exportCsv() {
-    const rows = [
-      ["Event ID", "UTC timestamp", "Actor", "Action", "Entity type", "Entity ID", "IP", "Before", "After"],
-      ...filtered.map((log) => [
-        log.id,
-        utcStamp(log.createdAt),
-        log.actorName,
-        log.action,
-        log.entityType,
-        log.entityId,
-        log.ip,
-        log.beforeJson ?? "",
-        log.afterJson ?? "",
-      ]),
-    ];
-    const body = rows.map((r) => r.map(csvEscape).join(",")).join("\r\n");
-    const blob = new Blob([body], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "alphamead-audit-trail.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  const uniqueActors = new Set(logs.map((l) => l.actorName)).size;
+  const exportHref = `/api/audit-log/export${auditQueryString({ q: query, actor, entity, action })}`;
+  const uniqueActors = distinctActors;
   const filterActive = query || actor !== "all" || entity !== "all" || action !== "all";
 
   return (
@@ -174,9 +167,9 @@ export function AuditLogClient({
         actions={
           canExport ? (
             <>
-              <button type="button" onClick={exportCsv} className={btn.secondary}>
+              <a href={exportHref} className={btn.secondary}>
                 <Download /> Export filtered
-              </button>
+              </a>
               <span className={cn(btn.primary, "cursor-default")}>
                 <ShieldCheck /> Append-only
               </span>
@@ -187,7 +180,7 @@ export function AuditLogClient({
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Events retained", value: logs.length, icon: ScrollText, tone: "text-brand", sub: "Newest 400 loaded" },
+          { label: "Events retained", value: totalEvents, icon: ScrollText, tone: "text-brand", sub: "Append-only, all history" },
           { label: "Distinct actors", value: uniqueActors, icon: Users, tone: "text-info", sub: "Human + automation" },
           { label: "Entity types", value: entities.length, icon: Database, tone: "text-muted", sub: "Assets, custody, licences…" },
           { label: "Immutability", value: "On", icon: Lock, tone: "text-accent", sub: "No update or delete path" },
@@ -210,10 +203,7 @@ export function AuditLogClient({
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-2" />
               <input
                 value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setLimit(PAGE);
-                }}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search actor, entity, IP, diff payload…"
                 className={cn(inputClass, "pl-8")}
               />
@@ -223,7 +213,7 @@ export function AuditLogClient({
                 value={actor}
                 onChange={(e) => {
                   setActor(e.target.value);
-                  setLimit(PAGE);
+                  applyFilters({ actor: e.target.value, page: 1 });
                 }}
                 className={selectClass}
               >
@@ -240,7 +230,7 @@ export function AuditLogClient({
                 value={entity}
                 onChange={(e) => {
                   setEntity(e.target.value);
-                  setLimit(PAGE);
+                  applyFilters({ entity: e.target.value, page: 1 });
                 }}
                 className={selectClass}
               >
@@ -257,7 +247,7 @@ export function AuditLogClient({
                 value={action}
                 onChange={(e) => {
                   setAction(e.target.value);
-                  setLimit(PAGE);
+                  applyFilters({ action: e.target.value, page: 1 });
                 }}
                 className={selectClass}
               >
@@ -277,7 +267,7 @@ export function AuditLogClient({
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-2">
             <span className="flex items-center gap-1">
-              <Filter className="h-3 w-3" /> {filtered.length} of {logs.length} events
+              <Filter className="h-3 w-3" /> {filteredCount} of {totalEvents} events
             </span>
             <span className="flex items-center gap-1">
               <Fingerprint className="h-3 w-3 text-brand" /> Each event carries a unique immutable ID and source IP.
@@ -435,13 +425,32 @@ export function AuditLogClient({
           </div>
         )}
 
-        {filtered.length > visible.length && (
-          <div className="border-t border-line p-3 text-center">
-            <button type="button" onClick={() => setLimit((n) => n + PAGE)} className={btn.secondary}>
-              Load {Math.min(PAGE, filtered.length - visible.length)} more events
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-[11px] text-muted">
+          <span>
+            Showing {filteredCount === 0 ? 0 : (page - 1) * 40 + 1}–{Math.min(page * 40, filteredCount)} of {filteredCount}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => applyFilters({ page: Math.max(1, page - 1) })}
+              disabled={page === 1}
+              className={cn(btn.small, "disabled:opacity-40")}
+            >
+              Prev
+            </button>
+            <span className="px-1 tabular">
+              {page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => applyFilters({ page: Math.min(totalPages, page + 1) })}
+              disabled={page === totalPages}
+              className={cn(btn.small, "disabled:opacity-40")}
+            >
+              Next
             </button>
           </div>
-        )}
+        </div>
       </Panel>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted-2">
