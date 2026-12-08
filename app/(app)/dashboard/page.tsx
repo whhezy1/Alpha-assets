@@ -68,7 +68,6 @@ export default async function DashboardPage() {
   const [
     assets,
     logs,
-    feedLogs,
     pendingDisposalsList,
     pendingCustodyList,
     overdueLoanersList,
@@ -78,14 +77,27 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     prisma.asset.findMany({
       where: scope,
-      include: { category: true, site: true },
+      select: {
+        id: true,
+        tag: true,
+        name: true,
+        assetType: true,
+        status: true,
+        condition: true,
+        serial: true,
+        macAddress: true,
+        imei: true,
+        custodianId: true,
+        purchaseDate: true,
+        warrantyExpiry: true,
+        seats: true,
+        assignedSeats: true,
+        renewalDate: true,
+        category: { select: { kind: true } },
+        site: { select: { name: true } },
+      },
     }),
-    prisma.auditLog.findMany({
-      where: { createdAt: { gte: weekAgo } },
-      orderBy: { createdAt: "desc" },
-      take: 60,
-    }),
-    prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 30 }),
+    prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 60 }),
     prisma.disposalRequest.findMany({
       where: { status: { in: ["PENDING", "IT_APPROVED"] } },
       include: { asset: { select: { tag: true, name: true } } },
@@ -135,7 +147,7 @@ export default async function DashboardPage() {
         categoryKind: a.category.kind,
         siteName: a.site?.name ?? null,
       })),
-      logs,
+      logs: logs.filter((l) => l.createdAt.getTime() >= weekAgo.getTime()),
       pendingDisposals: pendingDisposalsList,
       pendingCustody: pendingCustodyList,
       overdueLoaners: overdueLoanersList,
@@ -145,7 +157,7 @@ export default async function DashboardPage() {
     },
     viewer,
   );
-  const feed = buildActivityFeed(feedLogs, viewer, 30);
+  const feed = buildActivityFeed(logs, viewer, 30);
 
   const firstName = session.user.name.split(" ")[0];
   const today = new Date().toLocaleDateString("en-GB", {

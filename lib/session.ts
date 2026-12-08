@@ -33,10 +33,21 @@ export async function getSession(): Promise<Session | null> {
   const userId = jar.get(USER_COOKIE)?.value;
   if (!roleKey && !userId) return null;
 
-  const include = { site: true, country: true, businessUnit: true } as const;
+  const select = {
+    id: true,
+    name: true,
+    email: true,
+    role: true,
+    title: true,
+    avatarHue: true,
+    siteId: true,
+    site: { select: { name: true } },
+    country: { select: { name: true, code: true } },
+    businessUnit: { select: { name: true } },
+  } as const;
   const user = userId
-    ? await prisma.user.findUnique({ where: { id: userId }, include })
-    : await prisma.user.findFirst({ where: { role: roleKey as string }, include });
+    ? await prisma.user.findUnique({ where: { id: userId }, select })
+    : await prisma.user.findFirst({ where: { role: roleKey as string }, select });
   if (!user) return null;
 
   // ITAMS is scoped to IT leadership. Stale cookies from other roles are treated

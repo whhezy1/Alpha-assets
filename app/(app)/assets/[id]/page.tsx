@@ -53,22 +53,30 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   const session = await requireSession();
   const { id } = await params;
 
-  const asset = await prisma.asset.findUnique({
-    where: { id },
-    include: {
-      category: true,
-      site: { include: { country: true, businessUnit: true } },
-      country: true,
-      businessUnit: true,
-      custodian: true,
-      purchaseOrder: { include: { vendor: true } },
-      custody: { include: { toUser: true, fromUser: true, signedBy: true }, orderBy: { createdAt: "desc" } },
-      repairs: { include: { vendor: true, openedBy: true }, orderBy: { createdAt: "desc" } },
-      licenseSeats: { include: { user: true }, orderBy: { assignedAt: "desc" } },
-      disposalRequests: { orderBy: { createdAt: "desc" } },
-      auditLogs: { orderBy: { createdAt: "desc" }, take: 12 },
-    },
-  });
+  const [asset, custodians, sitesForEdit] = await Promise.all([
+    prisma.asset.findUnique({
+      where: { id },
+      include: {
+        category: true,
+        site: { include: { country: true, businessUnit: true } },
+        country: true,
+        businessUnit: true,
+        custodian: true,
+        purchaseOrder: { include: { vendor: true } },
+        custody: { include: { toUser: true, fromUser: true, signedBy: true }, orderBy: { createdAt: "desc" } },
+        repairs: { include: { vendor: true, openedBy: true }, orderBy: { createdAt: "desc" } },
+        licenseSeats: { include: { user: true }, orderBy: { assignedAt: "desc" } },
+        disposalRequests: { orderBy: { createdAt: "desc" } },
+        auditLogs: { orderBy: { createdAt: "desc" }, take: 12 },
+      },
+    }),
+    prisma.user.findMany({
+      where: { role: { in: ["super_admin", "head_of_it", "manager"] } },
+      select: { id: true, name: true, email: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
 
   if (!asset) notFound();
 
@@ -98,13 +106,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   const allowed = (ALLOWED[asset.status] ?? []).filter(
     (s) => s !== "Retired/Disposed" || Boolean(appliedDisposal),
   );
-
-  const custodians = await prisma.user.findMany({
-    where: { role: { in: ["staff", "custodian", "engineer", "site_lead", "manager"] } },
-    orderBy: { name: "asc" },
-  });
-
-  const sitesForEdit = await prisma.site.findMany({ orderBy: { name: "asc" } });
 
   const Icon =
     asset.assetType === "SOFTWARE"

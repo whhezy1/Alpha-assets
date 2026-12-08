@@ -23,8 +23,14 @@ import { ROLES, SIGN_IN_ROLES, type RoleKey } from "@/lib/rbac";
 import { assetIssuesMap } from "@/lib/asset-quality";
 import { Logo } from "@/components/Logo";
 import { ApiCatalogue } from "@/components/ApiCatalogue";
-import { UserManager, type ManagedUser, type RoleOption } from "@/components/UserManager";
-import { AssetManager, type AssetOption, type ManagedAsset } from "@/components/AssetManager";
+import nextDynamic from "next/dynamic";
+import type { ManagedUser, RoleOption } from "@/components/UserManager";
+import type { AssetOption, ManagedAsset } from "@/components/AssetManager";
+
+// Heavy client panels (dialogs, filters) are code-split out of the initial
+// /api-docs bundle; their data still server-renders through props.
+const UserManager = nextDynamic(() => import("@/components/UserManager").then((m) => m.UserManager));
+const AssetManager = nextDynamic(() => import("@/components/AssetManager").then((m) => m.AssetManager));
 import { CopyText } from "@/components/CopyText";
 import { Badge, Panel, btn, cn } from "@/components/ui";
 
@@ -65,43 +71,19 @@ export default async function ApiDocsPage() {
   // the sign-in page first and returned here (/?next=/api-docs) after login.
   if (!session) redirect("/?next=%2Fapi-docs");
 
-  let databaseOk = false;
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    databaseOk = true;
-  } catch {
-    databaseOk = false;
-  }
-
-  let stats: BackendStats | null = null;
-  if (session && databaseOk) {
-    try {
-      stats = await getBackendStats();
-    } catch {
-      stats = null;
-    }
-  }
-
-  const countByModel = new Map((stats?.tableCounts ?? []).map((t) => [t.model, t.count]));
-  const roleLabel = new Map(ROLES.map((r) => [r.key, r.short]));
-  const maxStatusCount = Math.max(1, ...(stats?.assetsByStatus.map((s) => s.count) ?? [1]));
-
-  // --- Backend editing data (users + assets checker) -------------------------
-  const roleOptions: RoleOption[] = ROLES.map((role) => ({
-    key: role.key,
-    label: role.label,
-    short: role.short,
-    scope: role.scope,
-    permissionCount: role.permissions.length,
-    canSignIn: SIGN_IN_ROLES.includes(role.key),
-  }));
-
-  let managedUsers: ManagedUser[] = [];
-  let managedAssets: ManagedAsset[] = [];
-  let categoryOptions: AssetOption[] = [];
-  let siteOptions: AssetOption[] = [];
-  try {
-    const [users, assetsRaw, categoriesRaw, sitesRaw] = await Promise.all([
+  // Probe, stats, and editing data all fetch in parallel (one batch of
+  // round-trips instead of three sequential phases).
+  const [databaseOk, statsOrNull, managedResult] = await Promise.all([
+    (async () => {
+      try {
+        await prisma.$queryRaw`SELECT 1`;
+        return true;
+      } catch {
+        return false;
+      }
+    })(),
+    getBackendStats().catch(() => null),
+    Promise.all([
       prisma.user.findMany({
         select: { id: true, name: true, email: true, role: true, title: true, active: true, avatarHue: true },
         orderBy: { name: "asc" },
@@ -124,7 +106,30 @@ export default async function ApiDocsPage() {
         select: { id: true, name: true, country: { select: { code: true } } },
         orderBy: { name: "asc" },
       }),
-    ]);
+    ]).catch(() => null),
+  ]);
+  const stats: BackendStats | null = databaseOk ? statsOrNull : null;
+
+  const countByModel = new Map((stats?.tableCounts ?? []).map((t) => [t.model, t.count]));
+  const roleLabel = new Map(ROLES.map((r) => [r.key, r.short]));
+  const maxStatusCount = Math.max(1, ...(stats?.assetsByStatus.map((s) => s.count) ?? [1]));
+
+  // --- Backend editing data (users + assets checker) -------------------------
+  const roleOptions: RoleOption[] = ROLES.map((role) => ({
+    key: role.key,
+    label: role.label,
+    short: role.short,
+    scope: role.scope,
+    permissionCount: role.permissions.length,
+    canSignIn: SIGN_IN_ROLES.includes(role.key),
+  }));
+
+  let managedUsers: ManagedUser[] = [];
+  let managedAssets: ManagedAsset[] = [];
+  let categoryOptions: AssetOption[] = [];
+  let siteOptions: AssetOption[] = [];
+  if (managedResult) {
+    const [users, assetsRaw, categoriesRaw, sitesRaw] = managedResult;
     managedUsers = users;
     const issues = assetIssuesMap(assetsRaw);
     managedAssets = assetsRaw.map((asset) => ({
@@ -156,9 +161,6 @@ export default async function ApiDocsPage() {
     }));
     categoryOptions = categoriesRaw.map((c) => ({ id: c.id, label: c.name, kind: c.kind }));
     siteOptions = sitesRaw.map((s) => ({ id: s.id, label: `${s.name} · ${s.country.code}` }));
-  } catch {
-    managedUsers = [];
-    managedAssets = [];
   }
   const custodianOptions: AssetOption[] = managedUsers.map((u) => ({
     id: u.id,
