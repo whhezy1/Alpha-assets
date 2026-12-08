@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "./Logo";
+import { ToastProvider } from "./Toast";
 import { Avatar, cn } from "./ui";
 import { NAV_GROUPS, visibleItems, type NavItem } from "@/lib/nav";
 
@@ -125,14 +126,15 @@ export function AppShell({
   roleKey,
   roleShort,
   permissions,
-  alertCriticalCount = 0,
+  alertLatestAt = null,
   children,
 }: {
   user: ShellUser;
   roleKey: string;
   roleShort: string;
   permissions: string[];
-  alertCriticalCount?: number;
+  /** ISO timestamp of the newest audit activity (drives the bell's green dot). */
+  alertLatestAt?: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -140,6 +142,41 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  // Green-dot "new activity" state for the bell: shown when the newest audit
+  // activity is newer than what this user has seen (persisted per user in
+  // localStorage). Clicking the bell marks seen; the alerts page also marks
+  // seen as it live-polls, so viewing alerts clears the dot here too.
+  const seenKey = `itams-alerts-seen:${user.id}`;
+  const [seenAt, setSeenAt] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      return window.localStorage.getItem(seenKey);
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    function refresh() {
+      try {
+        setSeenAt(window.localStorage.getItem(seenKey));
+      } catch {
+        // storage unavailable — dot simply stays as-is
+      }
+    }
+    window.addEventListener("itams-alerts-seen", refresh);
+    return () => window.removeEventListener("itams-alerts-seen", refresh);
+  }, [seenKey]);
+  const showAlertDot = Boolean(alertLatestAt && (!seenAt || alertLatestAt > seenAt));
+  function markAlertsSeen() {
+    const value = alertLatestAt ?? new Date().toISOString();
+    try {
+      window.localStorage.setItem(seenKey, value);
+    } catch {
+      // ignore storage failures
+    }
+    setSeenAt(value);
+  }
 
   const items = useMemo(() => visibleItems(permissions, roleKey), [permissions, roleKey]);
   const flag = FLAGS[user.countryCode ?? "NG"] ?? "🌍";
@@ -179,6 +216,7 @@ export function AppShell({
   }, [items, query]);
 
   return (
+    <ToastProvider>
     <div className="min-h-screen bg-background">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-border bg-background lg:flex">
@@ -320,17 +358,14 @@ export function AppShell({
               </span>
               <Link
                 href="/dashboard/alerts"
+                onClick={markAlertsSeen}
                 className="relative grid h-9 w-9 place-items-center rounded-lg border border-line text-muted transition hover:text-foreground"
-                aria-label={alertCriticalCount > 0 ? `Alerts (${alertCriticalCount} critical)` : "Alerts"}
-                title={alertCriticalCount > 0 ? `${alertCriticalCount} critical alerts` : "Alerts"}
+                aria-label={showAlertDot ? "Alerts (new activity)" : "Alerts"}
+                title={showAlertDot ? "New activity — view alerts" : "Alerts"}
               >
                 <Bell className="h-4 w-4" />
-                {alertCriticalCount > 0 ? (
-                  <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-bold leading-none text-white">
-                    {alertCriticalCount > 99 ? "99+" : alertCriticalCount}
-                  </span>
-                ) : (
-                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
+                {showAlertDot && (
+                  <span className="pulse-dot absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent shadow-[0_0_8px_rgba(21,128,61,0.9)]" />
                 )}
               </Link>
 
@@ -431,5 +466,6 @@ export function AppShell({
         </div>
       )}
     </div>
+    </ToastProvider>
   );
 }

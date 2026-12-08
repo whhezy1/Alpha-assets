@@ -32,6 +32,7 @@ import type { AssetOption, ManagedAsset } from "@/components/AssetManager";
 const UserManager = nextDynamic(() => import("@/components/UserManager").then((m) => m.UserManager));
 const AssetManager = nextDynamic(() => import("@/components/AssetManager").then((m) => m.AssetManager));
 import { CopyText } from "@/components/CopyText";
+import { ToastProvider } from "@/components/Toast";
 import { Badge, Panel, btn, cn } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -384,7 +385,9 @@ export default async function ApiDocsPage() {
               <li>Verify any change in the <Link href="/audit-log" className="font-medium text-accent underline-offset-2 hover:underline">Audit Trail</Link>.</li>
             </ol>
           </details>
-          <UserManager users={managedUsers} roles={roleOptions} currentUserId={session.user.id} />
+          <ToastProvider>
+            <UserManager users={managedUsers} roles={roleOptions} currentUserId={session.user.id} />
+          </ToastProvider>
         </section>
 
         {/* Assets checker backend */}
@@ -414,12 +417,14 @@ export default async function ApiDocsPage() {
               <li>Confirm the fix in the <Link href="/assets" className="font-medium text-accent underline-offset-2 hover:underline">Asset Registry</Link> or search the corrected serial on the <Link href="/track" className="font-medium text-accent underline-offset-2 hover:underline">public tracker</Link>.</li>
             </ol>
           </details>
-          <AssetManager
-            assets={managedAssets}
-            categories={categoryOptions}
-            sites={siteOptions}
-            custodians={custodianOptions}
-          />
+          <ToastProvider>
+            <AssetManager
+              assets={managedAssets}
+              categories={categoryOptions}
+              sites={siteOptions}
+              custodians={custodianOptions}
+            />
+          </ToastProvider>
         </section>
 
         {/* Catalogue */}

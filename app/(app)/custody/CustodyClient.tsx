@@ -19,6 +19,7 @@ import {
   Filter,
 } from "lucide-react";
 import { createHandover, returnAsset, signHandover } from "@/app/actions/custody";
+import { useToast } from "@/components/Toast";
 import { dateTime, relative } from "@/lib/format";
 import {
   Avatar,
@@ -94,6 +95,7 @@ export function CustodyClient({
   canSign: boolean;
   currentUserId: string;
 }) {
+  const toast = useToast();
   const [tab, setTab] = useState<"pending" | "active" | "history">("pending");
   const [query, setQuery] = useState("");
   const [newOpen, setNewOpen] = useState(false);
@@ -337,7 +339,18 @@ export function CustodyClient({
                               <Undo2 /> Return
                             </summary>
                             <form
-                              action={returnAsset}
+                              action={async (fd) => {
+                                try {
+                                  await returnAsset(fd);
+                                  toast?.toast({ title: "Asset returned successfully" });
+                                } catch (e) {
+                                  toast?.toast({
+                                    title: "Could not return asset",
+                                    detail: e instanceof Error ? e.message : undefined,
+                                    tone: "error",
+                                  });
+                                }
+                              }}
                               className="absolute right-0 z-20 mt-1 w-56 space-y-2 rounded-xl border border-line-strong bg-surface p-3 text-left shadow-2xl"
                             >
                               <input type="hidden" name="assetId" value={row.id} />
@@ -449,8 +462,19 @@ export function CustodyClient({
               </button>
             </div>
             <form
-              action={createHandover}
-              onSubmit={() => setNewOpen(false)}
+              action={async (fd) => {
+                try {
+                  await createHandover(fd);
+                  toast?.toast({ title: "Handover started successfully" });
+                  setNewOpen(false);
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not start handover",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
               className="space-y-3 p-5"
             >
               <Field label="Asset" required>
@@ -505,8 +529,22 @@ export function CustodyClient({
               </button>
             </div>
             <form
-              action={signHandover}
-              onSubmit={() => setSigning(null)}
+              action={async (fd) => {
+                try {
+                  await signHandover(fd);
+                  toast?.toast({
+                    title: "Custody signed successfully",
+                    detail: signing.tag,
+                  });
+                  setSigning(null);
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not sign custody",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
               className="space-y-3 p-5"
             >
               <input type="hidden" name="custodyId" value={signing.id} />

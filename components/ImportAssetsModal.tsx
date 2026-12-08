@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { importAssets, type ImportResult, type ImportRow } from "@/app/actions/assets";
 import { Badge, btn, cn, inputClass } from "@/components/ui";
+import { useToast } from "@/components/Toast";
 import type { Option } from "@/app/(app)/assets/AssetsClient";
 
 const TEMPLATE_HEADER = [
@@ -247,6 +248,7 @@ export function ImportAssetsModal({
   const [result, setResult] = useState<ImportResult | null>(null);
   const [dragging, setDragging] = useState(false);
   const [pending, startTransition] = useTransition();
+  const toast = useToast();
 
   function loadText(text: string, name: string) {
     setFileName(name);
@@ -284,6 +286,10 @@ export function ImportAssetsModal({
       const res = await importAssets(validRows);
       setResult(res);
       if (res.imported > 0) {
+        toast?.toast({
+          title: "Import completed successfully",
+          detail: `${res.imported} asset${res.imported === 1 ? "" : "s"} registered`,
+        });
         setParsed([]);
         setFileName("");
         setPasted("");

@@ -18,6 +18,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { checkoutLoaner, openRepair, resolveRepair, returnLoaner } from "@/app/actions/repairs";
+import { useToast } from "@/components/Toast";
 import { CURRENCIES } from "@/lib/constants";
 import { dateShort, daysUntil, money, relative } from "@/lib/format";
 import {
@@ -82,6 +83,7 @@ export function RepairsClient({
   canWrite: boolean;
   canFinance: boolean;
 }) {
+  const toast = useToast();
   const [tab, setTab] = useState<"tickets" | "loaners">("tickets");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -223,7 +225,23 @@ export function RepairsClient({
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {t.status !== "RESOLVED" && canWrite && (
-                      <form action={resolveRepair}>
+                      <form
+                        action={async (fd) => {
+                          try {
+                            await resolveRepair(fd);
+                            toast?.toast({
+                              title: "Repair resolved successfully",
+                              detail: t.ticketNo,
+                            });
+                          } catch (e) {
+                            toast?.toast({
+                              title: "Could not resolve repair",
+                              detail: e instanceof Error ? e.message : undefined,
+                              tone: "error",
+                            });
+                          }
+                        }}
+                      >
                         <input type="hidden" name="ticketId" value={t.id} />
                         <button type="submit" className={cn(btn.small, "border-accent/30 bg-accent/10 text-accent")}>
                           Resolve
@@ -272,7 +290,21 @@ export function RepairsClient({
                     </p>
                   </div>
                   {l.status === "OUT" && canWrite && (
-                    <form action={returnLoaner} className="shrink-0">
+                    <form
+                      action={async (fd) => {
+                        try {
+                          await returnLoaner(fd);
+                          toast?.toast({ title: "Loaner returned successfully" });
+                        } catch (e) {
+                          toast?.toast({
+                            title: "Could not check in loaner",
+                            detail: e instanceof Error ? e.message : undefined,
+                            tone: "error",
+                          });
+                        }
+                      }}
+                      className="shrink-0"
+                    >
                       <input type="hidden" name="checkoutId" value={l.id} />
                       <button type="submit" className={btn.small}>
                         <RotateCcw /> Check in
@@ -314,7 +346,22 @@ export function RepairsClient({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form action={openRepair} onSubmit={() => setNewTicket(false)} className="space-y-3 p-5">
+            <form
+              action={async (fd) => {
+                try {
+                  await openRepair(fd);
+                  toast?.toast({ title: "Repair ticket opened successfully" });
+                  setNewTicket(false);
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not open repair ticket",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
+              className="space-y-3 p-5"
+            >
               <Field label="Asset" required>
                 <select name="assetId" required className={selectClass}>
                   <option value="">Select asset…</option>
@@ -385,7 +432,22 @@ export function RepairsClient({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form action={checkoutLoaner} onSubmit={() => setNewLoaner(false)} className="space-y-3 p-5">
+            <form
+              action={async (fd) => {
+                try {
+                  await checkoutLoaner(fd);
+                  toast?.toast({ title: "Loaner issued successfully" });
+                  setNewLoaner(false);
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not check out loaner",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
+              className="space-y-3 p-5"
+            >
               <Field label="Loaner device (in stock only)" required>
                 <select name="assetId" required className={selectClass}>
                   <option value="">Select a device…</option>

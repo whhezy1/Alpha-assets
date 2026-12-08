@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { updateAssetDetails } from "@/app/actions/assets";
 import { Badge, Field, StatusBadge, btn, cn, inputClass, selectClass } from "@/components/ui";
+import { useToast } from "@/components/Toast";
 
 export type ManagedAsset = {
   id: string;
@@ -83,6 +84,7 @@ export function AssetManager({
   custodians: AssetOption[];
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [attentionOnly, setAttentionOnly] = useState(false);
@@ -137,6 +139,7 @@ export function AssetManager({
         return;
       }
       setNotice(`Asset ${editing.tag} updated — the change is now reflected in the main Asset Registry.`);
+      toast?.toast({ title: "Asset updated successfully", detail: editing.tag });
       setEditing(null);
       router.refresh();
     });

@@ -27,6 +27,7 @@ import { requireSession } from "@/lib/guard";
 import { assetScope } from "@/lib/scope";
 import { buildActivityFeed, buildAlerts, type ActivityItem } from "@/lib/alerts";
 import { AlertsCenter } from "@/components/AlertsCenter";
+import { LiveActivityPoller } from "@/components/LiveActivityPoller";
 import type { RoleKey } from "@/lib/rbac";
 import { relative } from "@/lib/format";
 import { Badge, PageHeader, Panel, SectionTitle, btn, cn } from "@/components/ui";
@@ -168,6 +169,10 @@ export default async function DashboardPage() {
 
   return (
     <div className="animate-fade-up">
+      <LiveActivityPoller
+        userId={session.user.id}
+        initialLatest={logs[0]?.createdAt.toISOString() ?? null}
+      />
       <PageHeader
         eyebrow={`${today} · ${session.role.short}`}
         title="Alerts"

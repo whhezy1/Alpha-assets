@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { createUser, setUserActive, setUserPassword, updateUser } from "@/app/actions/admin";
 import { Avatar, Badge, Field, btn, cn, inputClass, selectClass } from "@/components/ui";
+import { useToast } from "@/components/Toast";
 
 export type RoleOption = {
   key: string;
@@ -99,6 +100,7 @@ export function UserManager({
   currentUserId: string;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -151,6 +153,10 @@ export function UserManager({
         return;
       }
       setNotice(userId ? "User updated." : "User created — they can sign in with the password you set (leadership roles only).");
+      toast?.toast({
+        title: userId ? "User updated successfully" : "User created successfully",
+        detail: String(fd.get("email") ?? "") || undefined,
+      });
       setDialog(null);
       router.refresh();
     });
@@ -168,6 +174,7 @@ export function UserManager({
         return;
       }
       setNotice("Password updated.");
+      toast?.toast({ title: "Password updated successfully" });
       setDialog(null);
       router.refresh();
     });
@@ -195,6 +202,10 @@ export function UserManager({
         return;
       }
       setNotice(next ? `${user.name} reactivated.` : `${user.name} deactivated.`);
+      toast?.toast({
+        title: next ? "User reactivated successfully" : "User deactivated",
+        detail: user.email,
+      });
       router.refresh();
     });
   }

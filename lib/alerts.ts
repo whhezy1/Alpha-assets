@@ -125,11 +125,11 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
   for (const asset of input.assets) {
     if (asset.assetType === "HARDWARE" && asset.warrantyExpiry) {
       const d = daysUntil(asset.warrantyExpiry, now);
-      if (d !== null && d <= 90) {
+      if (d !== null && d < 20) {
         const expired = d < 0;
         push({
-          id: `warranty:${asset.id}:${expired ? "expired" : d <= 30 ? "30" : "90"}`,
-          severity: expired || d <= 30 ? "critical" : "warning",
+          id: `warranty:${asset.id}:${expired ? "expired" : d < 10 ? "10" : "20"}`,
+          severity: expired || d < 10 ? "critical" : "warning",
           group: "Warranty & renewals",
           icon: "calendar",
           title: expired
@@ -148,11 +148,11 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
     if (asset.assetType === "SOFTWARE") {
       const label = `${asset.name}${asset.siteName ? ` · ${asset.siteName}` : ""}`;
       const d = daysUntil(asset.renewalDate, now);
-      if (d !== null && d <= 90) {
+      if (d !== null && d < 20) {
         const expired = d < 0;
         push({
-          id: `renewal:${asset.id}:${expired ? "expired" : d <= 30 ? "30" : "90"}`,
-          severity: expired || d <= 30 ? "critical" : "warning",
+          id: `renewal:${asset.id}:${expired ? "expired" : d < 10 ? "10" : "20"}`,
+          severity: expired || d < 10 ? "critical" : "warning",
           group: "Warranty & renewals",
           icon: "key",
           title: expired ? `Licence renewal overdue ${-d}d` : `Licence renews in ${d} day${d === 1 ? "" : "s"}`,

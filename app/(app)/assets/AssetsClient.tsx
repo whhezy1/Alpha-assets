@@ -24,6 +24,7 @@ import { createAsset } from "@/app/actions/assets";
 import { CATEGORY_KIND_LABEL, CURRENCIES } from "@/lib/constants";
 import { dateShort, money } from "@/lib/format";
 import { ImportAssetsModal } from "@/components/ImportAssetsModal";
+import { useToast } from "@/components/Toast";
 import {
   Badge,
   Field,
@@ -93,6 +94,7 @@ export default function AssetsClient({
   openNew: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [modalOpen, setModalOpen] = useState(openNew);
   const [importOpen, setImportOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -473,7 +475,22 @@ export default function AssetsClient({
             </div>
             <form
               ref={formRef}
-              action={createAsset}
+              action={async (fd) => {
+                try {
+                  await createAsset(fd);
+                  toast?.toast({
+                    title: "Asset created successfully",
+                    detail: String(fd.get("name") ?? "") || undefined,
+                  });
+                  closeModal();
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not register asset",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                   e.preventDefault();
