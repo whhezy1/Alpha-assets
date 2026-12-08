@@ -77,8 +77,8 @@ export default async function ApiDocsPage() {
   if (!session) redirect("/?next=%2Fapi-docs");
 
   // Safety: the backend (user administration + asset checker) is limited to
-  // Super Admin and Head of IT. IT Managers use the main web app only.
-  if (session.role.key === "manager") redirect("/dashboard");
+  // Super Admin and Head of IT. IT Managers see a friendly restricted page.
+  if (session.role.key === "manager") redirect("/access-restricted");
 
   // Probe, stats, and editing data all fetch in parallel (one batch of
   // round-trips instead of three sequential phases).

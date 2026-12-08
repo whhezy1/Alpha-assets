@@ -71,6 +71,7 @@ The sign-in page (`/`) has a single path: work email + password.
 
 ## Recent Changes
 
+- **8 December 2026** — IT Managers hitting the backend now land on a friendly **Backend access restricted** page (`/access-restricted`) explaining the Super Admin / Head of IT limitation, instead of being silently bounced to the dashboard.
 - **8 December 2026** — **External users** added: people without sign-in accounts (e.g. a Head of Finance receiving a laptop) are created and managed in the backend (first/last name, email, department, gender, job title, phone; editable, activatable, deletable once unassigned) and appear alongside account users in every assignment picker — Register Asset, asset profile assignment, custody handovers and the backend asset checker — with custody history preserved by name snapshot.
 - **8 December 2026** — Renamed the **In Stock** status label to **Available** across the web (badges, filters, lifecycle stepper, dashboard card, import template — CSV imports accept either word). The stored status value is unchanged internally, so lifecycle logic and audit history are unaffected.
 - **8 December 2026** — Disposal & Sanitization overhauled to a Finance-free two-person flow: **IT Managers** raise requests, the **Head of IT** approves and then **signs** the disposal complete with a digital signature (replacing certificate upload and the Finance approval step entirely); Super Admin has read-only oversight. Legacy dual-approval requests migrate to the new Approved state.
