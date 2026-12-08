@@ -24,6 +24,8 @@ export type AlertItem = {
   /** Roles for whom this alert is actionable ("Action needed by me" filter). */
   actionableBy: RoleKey[];
   timestamp: string | null;
+  /** When this alert became relevant (activity time / window-entry time). Primary sort key, newest first. */
+  sortAt: string;
   daysUntil: number | null;
 };
 
@@ -31,6 +33,7 @@ export type AlertAsset = AssetQualityInput & {
   name: string;
   categoryKind: string;
   siteName: string | null;
+  updatedAt?: Date | string | null;
 };
 
 export type AlertsInput = {
@@ -114,11 +117,17 @@ function str(v: unknown): string | null {
   return typeof v === "string" && v ? v : null;
 }
 
+function toIso(v: Date | string | null | undefined): string | null {
+  if (!v) return null;
+  return v instanceof Date ? v.toISOString() : String(v);
+}
+
 export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[] {
   const now = Date.now();
   const alerts: AlertItem[] = [];
-  const push = (alert: AlertItem) => {
-    if (alert.roles.includes(viewer.role)) alerts.push(alert);
+  const push = (alert: Omit<AlertItem, "sortAt"> & { sortAt?: string }) => {
+    if (!alert.roles.includes(viewer.role)) return;
+    alerts.push({ ...alert, sortAt: alert.sortAt ?? alert.timestamp ?? new Date(0).toISOString() });
   };
 
   // ---- Warranty & licence renewals (time-based) ----------------------------
@@ -139,6 +148,9 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
           href: `/assets/${asset.id}`,
           roles: ALL_ROLES,
           actionableBy: ALL_ROLES,
+          sortAt: new Date(
+            new Date(asset.warrantyExpiry).getTime() - (expired ? 0 : d < 10 ? 10 : 20) * DAY,
+          ).toISOString(),
           timestamp: asset.warrantyExpiry instanceof Date ? asset.warrantyExpiry.toISOString() : String(asset.warrantyExpiry),
           daysUntil: d,
         });
@@ -160,6 +172,9 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
           href: "/licenses",
           roles: ALL_ROLES,
           actionableBy: ALL_ROLES,
+          sortAt: new Date(
+            new Date(asset.renewalDate as unknown as string).getTime() - (expired ? 0 : d < 10 ? 10 : 20) * DAY,
+          ).toISOString(),
           timestamp: asset.renewalDate instanceof Date ? asset.renewalDate.toISOString() : String(asset.renewalDate),
           daysUntil: d,
         });
@@ -182,6 +197,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
         href: "/licenses",
         roles: ALL_ROLES,
         actionableBy: ALL_ROLES,
+        sortAt: toIso(asset.updatedAt) ?? undefined,
         timestamp: null,
         daysUntil: null,
       });
@@ -196,6 +212,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
         href: "/licenses",
         roles: ALL_ROLES,
         actionableBy: ALL_ROLES,
+        sortAt: toIso(asset.updatedAt) ?? undefined,
         timestamp: null,
         daysUntil: null,
       });
@@ -253,6 +270,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       href: "/repairs",
       roles: ALL_ROLES,
       actionableBy: ALL_ROLES,
+      sortAt: new Date(repair.createdAt.getTime() + 7 * DAY).toISOString(),
       timestamp: repair.createdAt.toISOString(),
       daysUntil: null,
     });
@@ -292,8 +310,13 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
     });
   }
 
-  const missingCount = input.assets.filter((a) => a.status === "Missing/Lost").length;
+  const missingAssets = input.assets.filter((a) => a.status === "Missing/Lost");
+  const missingCount = missingAssets.length;
   if (missingCount > 0) {
+    const missingSortAt = missingAssets.reduce<string | null>((max, a) => {
+      const iso = toIso(a.updatedAt);
+      return iso && (!max || iso > max) ? iso : max;
+    }, null);
     push({
       id: "missing-lost:all",
       severity: "critical",
@@ -304,16 +327,18 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       href: "/assets",
       roles: ALL_ROLES,
       actionableBy: ALL_ROLES,
+      sortAt: missingSortAt ?? undefined,
       timestamp: null,
       daysUntil: null,
     });
   }
 
-  const awaitingIntake = input.assets.filter((a) => {
+  const awaitingIntakeAssets = input.assets.filter((a) => {
     if (a.status !== "Ordered" || !a.purchaseDate) return false;
     const t = a.purchaseDate instanceof Date ? a.purchaseDate.getTime() : new Date(a.purchaseDate).getTime();
     return now - t > 14 * DAY;
-  }).length;
+  });
+  const awaitingIntake = awaitingIntakeAssets.length;
   if (awaitingIntake > 0) {
     push({
       id: "intake-awaiting:all",
@@ -325,6 +350,13 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       href: "/assets",
       roles: ALL_ROLES,
       actionableBy: ALL_ROLES,
+      sortAt: new Date(
+        Math.max(
+          ...awaitingIntakeAssets.map(
+            (a) => new Date(a.purchaseDate as unknown as string).getTime() + 14 * DAY,
+          ),
+        ),
+      ).toISOString(),
       timestamp: null,
       daysUntil: null,
     });
@@ -342,6 +374,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
         href: `/assets/${asset.id}`,
         roles: ALL_ROLES,
         actionableBy: ALL_ROLES,
+        sortAt: toIso(asset.updatedAt) ?? undefined,
         timestamp: null,
         daysUntil: null,
       });
@@ -477,19 +510,24 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       href: "/settings",
       roles: ["super_admin", "head_of_it"],
       actionableBy: ["super_admin"],
+      sortAt: new Date(connector.lastSyncAt.getTime() + 7 * DAY).toISOString(),
       timestamp: connector.lastSyncAt.toISOString(),
       daysUntil: null,
     });
   }
 
+  // Latest first: sort by when each alert became relevant (activity time or
+  // threshold-entry time), newest at the top. Severity is only a tie-break.
+  // Group sections in the UI follow first appearance, so groups with the
+  // newest items surface first too.
   const sevRank: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
   alerts.sort((a, b) => {
+    const byTime = new Date(b.sortAt).getTime() - new Date(a.sortAt).getTime();
+    if (byTime !== 0) return byTime;
     const bySev = sevRank[a.severity] - sevRank[b.severity];
     if (bySev !== 0) return bySev;
     if (a.daysUntil !== null && b.daysUntil !== null) return a.daysUntil - b.daysUntil;
-    const at = a.timestamp ? new Date(a.timestamp).getTime() : 0;
-    const bt = b.timestamp ? new Date(b.timestamp).getTime() : 0;
-    return bt - at;
+    return 0;
   });
 
   return alerts;

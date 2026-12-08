@@ -93,6 +93,7 @@ export default async function DashboardPage() {
         warrantyExpiry: true,
         seats: true,
         assignedSeats: true,
+        updatedAt: true,
         renewalDate: true,
         category: { select: { kind: true } },
         site: { select: { name: true } },
