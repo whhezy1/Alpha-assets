@@ -494,3 +494,172 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
 
   return alerts;
 }
+
+export type ActivityItem = {
+  id: string;
+  title: string;
+  detail: string;
+  href: string;
+  icon: string;
+  tone: "brand" | "warning" | "neutral" | "danger";
+  timestamp: Date;
+};
+
+const ACTIVITY_TITLES: Record<string, { title: string; icon: string; tone: ActivityItem["tone"] }> = {
+  CREATED: { title: "Asset created successfully", icon: "plus", tone: "brand" },
+  ASSET_UPDATED: { title: "Asset information corrected", icon: "pencil", tone: "neutral" },
+  STATUS_CHANGED: { title: "Asset status changed", icon: "refresh", tone: "neutral" },
+  HANDOVER_CREATED: { title: "Custody handover started", icon: "handshake", tone: "neutral" },
+  CUSTODY_SIGNED: { title: "Custody signed successfully", icon: "handshake", tone: "brand" },
+  RETURNED: { title: "Asset returned to stock", icon: "check", tone: "brand" },
+  REPAIR_OPENED: { title: "Repair ticket opened", icon: "wrench", tone: "warning" },
+  REPAIR_RESOLVED: { title: "Repair resolved successfully", icon: "check", tone: "brand" },
+  LOANER_CHECKED_OUT: { title: "Loaner issued", icon: "wrench", tone: "neutral" },
+  LOANER_RETURNED: { title: "Loaner returned successfully", icon: "check", tone: "brand" },
+  DISPOSAL_REQUESTED: { title: "Disposal requested", icon: "trash", tone: "warning" },
+  DISPOSAL_IT_APPROVED: { title: "Disposal IT-approved", icon: "trash", tone: "neutral" },
+  DISPOSAL_FINANCE_APPROVED: { title: "Disposal Finance-approved", icon: "trash", tone: "neutral" },
+  DISPOSAL_COMPLETED: { title: "Disposal completed successfully", icon: "check", tone: "brand" },
+  APPROVAL: { title: "Disposal approval granted", icon: "trash", tone: "neutral" },
+  PO_CREATED: { title: "Purchase order created", icon: "package", tone: "neutral" },
+  STOCK_RECEIVED: { title: "Stock received successfully", icon: "package", tone: "brand" },
+  SEAT_ASSIGNED: { title: "Licence seat assigned", icon: "key", tone: "neutral" },
+  SEAT_RECLAIMED: { title: "Licence seat reclaimed", icon: "key", tone: "neutral" },
+  CYCLE_COUNT_CREATED: { title: "Cycle count created", icon: "clipboard", tone: "neutral" },
+  CYCLE_COUNT_STARTED: { title: "Cycle count started", icon: "clipboard", tone: "neutral" },
+  CYCLE_COUNT_COMPLETED: { title: "Cycle count completed", icon: "check", tone: "brand" },
+  VARIANCE_RESOLVED: { title: "Audit variance resolved", icon: "check", tone: "brand" },
+  USER_CREATED: { title: "User account created", icon: "shield", tone: "neutral" },
+  USER_UPDATED: { title: "User account updated", icon: "shield", tone: "neutral" },
+  PASSWORD_RESET: { title: "Password reset", icon: "shield", tone: "warning" },
+  USER_ACTIVATED: { title: "User account reactivated", icon: "shield", tone: "brand" },
+  USER_DEACTIVATED: { title: "User account deactivated", icon: "shield", tone: "warning" },
+  LOGIN_FAILED: { title: "Failed sign-in attempt", icon: "shield", tone: "warning" },
+  LOGIN_BLOCKED_ROLE: { title: "Sign-in blocked by role policy", icon: "shield", tone: "warning" },
+  ONBOARDING_ITEM_UPDATED: { title: "Onboarding checklist updated", icon: "check", tone: "neutral" },
+  DEVICE_RETURNED: { title: "Device returned successfully", icon: "check", tone: "brand" },
+  OFFBOARDING_CLEARED: { title: "Offboarding cleared successfully", icon: "check", tone: "brand" },
+  CATEGORY_UPDATED: { title: "Asset category updated", icon: "settings", tone: "neutral" },
+  CONNECTOR_STATUS_CHANGED: { title: "Integration connector changed", icon: "settings", tone: "neutral" },
+};
+
+const ACTIVITY_HREFS: Record<string, string> = {
+  User: "/api-docs#users",
+  DisposalRequest: "/disposal",
+  PurchaseOrder: "/intake",
+  CycleCount: "/audits",
+  CustodyRecord: "/custody",
+  RepairTicket: "/repairs",
+  LicenseAssignment: "/licenses",
+  SoftwareLicense: "/licenses",
+  OnboardingTask: "/onboarding",
+  OffboardingCase: "/onboarding",
+  Asset: "/assets",
+};
+
+/**
+ * Humanized "what happened on the web" feed for the dashboard, newest first.
+ * CSV imports (one audit row per asset) collapse into a single item.
+ * Security events follow the same visibility rule as alerts: Super Admin and
+ * Head of IT see all; IT Manager sees only events on their own account.
+ */
+export function buildActivityFeed(
+  logs: Array<{
+    id: string;
+    entityType: string;
+    entityId: string;
+    action: string;
+    actorId: string | null;
+    actorName: string;
+    assetId: string | null;
+    afterJson: string | null;
+    createdAt: Date;
+  }>,
+  viewer: AlertViewer,
+  limit = 30,
+): ActivityItem[] {
+  const items: ActivityItem[] = [];
+  const importGroups = new Map<string, { count: number; actorName: string; latest: Date }>();
+  const importItems = new Map<string, ActivityItem>();
+  const securityActions = new Set([
+    "USER_CREATED",
+    "USER_UPDATED",
+    "PASSWORD_RESET",
+    "USER_ACTIVATED",
+    "USER_DEACTIVATED",
+    "LOGIN_FAILED",
+    "LOGIN_BLOCKED_ROLE",
+  ]);
+
+  for (const log of logs) {
+    if (log.action === "IMPORTED") {
+      const day = log.createdAt.toISOString().slice(0, 10);
+      const key = `${log.actorId ?? log.actorName}:${day}`;
+      const existing = importGroups.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (log.createdAt > existing.latest) existing.latest = log.createdAt;
+      } else {
+        importGroups.set(key, { count: 1, actorName: log.actorName, latest: log.createdAt });
+        const item: ActivityItem = {
+          id: `import:${key}`,
+          title: "CSV import completed successfully",
+          detail: `1 asset registered by ${log.actorName}`,
+          href: "/assets",
+          icon: "upload",
+          tone: "brand",
+          timestamp: log.createdAt,
+        };
+        importItems.set(key, item);
+        items.push(item);
+      }
+      continue;
+    }
+
+    if (securityActions.has(log.action)) {
+      const ownAccount = log.entityId === viewer.userId;
+      const privileged = viewer.role === "super_admin" || viewer.role === "head_of_it";
+      if (!ownAccount && !privileged) continue;
+    }
+
+    const mapped = ACTIVITY_TITLES[log.action];
+    const after = parseAfter(log.afterJson);
+    const title =
+      mapped?.title ??
+      log.action
+        .toLowerCase()
+        .replaceAll("_", " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    const detailParts = [
+      str(after.tag),
+      str(after.name) ?? str(after.email) ?? str(after.detail),
+      str(after.status) && log.action === "STATUS_CHANGED" ? `→ ${after.status}` : null,
+      `by ${log.actorName}`,
+    ].filter(Boolean);
+    items.push({
+      id: `log:${log.id}`,
+      title,
+      detail: detailParts.join(" · "),
+      href: log.assetId
+        ? `/assets/${log.assetId}`
+        : (ACTIVITY_HREFS[log.entityType] ?? "/audit-log"),
+      icon: mapped?.icon ?? "activity",
+      tone: mapped?.tone ?? "neutral",
+      timestamp: log.createdAt,
+    });
+  }
+
+  // Refresh grouped-import counts now that all rows have been seen.
+  for (const [key, item] of importItems) {
+    const group = importGroups.get(key);
+    if (!group) continue;
+    item.timestamp = group.latest;
+    if (group.count > 1) {
+      item.detail = `${group.count} assets registered by ${group.actorName}`;
+    }
+  }
+
+  items.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  return items.slice(0, limit);
+}
+
