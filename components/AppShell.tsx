@@ -125,12 +125,14 @@ export function AppShell({
   roleKey,
   roleShort,
   permissions,
+  alertCriticalCount = 0,
   children,
 }: {
   user: ShellUser;
   roleKey: string;
   roleShort: string;
   permissions: string[];
+  alertCriticalCount?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -317,12 +319,19 @@ export function AppShell({
                 <span className="max-w-[120px] truncate">{user.siteName ?? "Group HQ"}</span>
               </span>
               <Link
-                href="/dashboard#alerts"
+                href="/dashboard/alerts"
                 className="relative grid h-9 w-9 place-items-center rounded-lg border border-line text-muted transition hover:text-foreground"
-                aria-label="Alerts"
+                aria-label={alertCriticalCount > 0 ? `Alerts (${alertCriticalCount} critical)` : "Alerts"}
+                title={alertCriticalCount > 0 ? `${alertCriticalCount} critical alerts` : "Alerts"}
               >
                 <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent pulse-dot" />
+                {alertCriticalCount > 0 ? (
+                  <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-bold leading-none text-white">
+                    {alertCriticalCount > 99 ? "99+" : alertCriticalCount}
+                  </span>
+                ) : (
+                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
+                )}
               </Link>
 
               <details className="group relative">
