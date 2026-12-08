@@ -141,11 +141,11 @@ export async function transitionAsset(formData: FormData): Promise<void> {
       where: {
         assetId,
         status: "COMPLETED",
-        certificateName: { not: null },
+        OR: [{ signatureData: { not: null } }, { certificateName: { not: null } }],
       },
     });
     if (!disposal) {
-      throw new Error("Dual approval and a sanitization certificate are required before disposal.");
+      throw new Error("Head of IT approval and a signed disposal completion are required before retirement.");
     }
   }
 

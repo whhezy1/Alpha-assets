@@ -130,11 +130,11 @@ const MODULES = [
     href: "/disposal",
     icon: Trash2,
     name: "Disposal & Sanitization",
-    summary: "Retire equipment with dual approval and a destruction certificate.",
+    summary: "Retire equipment: an IT Manager raises the request, the Head of IT approves and signs it complete.",
     steps: [
-      "Request disposal for an end-of-life asset with a reason and evidence.",
-      "IT and Finance each approve — the same person cannot provide both approvals.",
-      "Record sanitization and attach the certificate before the asset leaves the registry.",
+      "An IT Manager raises a disposal request for an end-of-life asset with a reason.",
+      "The Head of IT inspects the request and approves it (the Inspect Disposal Requests view).",
+      "The Head of IT signs digitally to complete the disposal — the signature is the sanitization evidence before the asset leaves the registry.",
     ],
   },
   {

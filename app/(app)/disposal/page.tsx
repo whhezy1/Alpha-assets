@@ -8,10 +8,11 @@ export const dynamic = "force-dynamic";
 
 export default async function DisposalPage() {
   const session = await requireSession();
-  const canRequest = session.can("disposal:request");
-  const canApproveIt = session.can("disposal:approve:it");
-  const canApproveFinance = session.can("disposal:approve:finance");
-  if (!canRequest && !canApproveIt && !canApproveFinance && !session.can("auditlog:read")) {
+  // Disposal workflow: IT Manager raises, Head of IT approves + signs,
+  // Super Admin is read-only.
+  const canRequest = session.role.key === "manager";
+  const canApprove = session.role.key === "head_of_it";
+  if (!canRequest && !canApprove && !session.can("auditlog:read")) {
     redirect("/dashboard");
   }
   const scope = assetScope(session);
@@ -23,7 +24,7 @@ export default async function DisposalPage() {
         asset: { include: { category: true, site: true, country: true } },
         requestedBy: true,
         itApprovedBy: true,
-        financeApprovedBy: true,
+        signedBy: true,
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -35,7 +36,9 @@ export default async function DisposalPage() {
   ]);
 
   const openByAsset = new Set(
-    requests.filter((r) => ["PENDING", "IT_APPROVED", "APPROVED"].includes(r.status)).map((r) => r.assetId),
+    requests
+      .filter((r) => ["PENDING", "APPROVED", "IT_APPROVED", "FINANCE_APPROVED"].includes(r.status))
+      .map((r) => r.assetId),
   );
 
   return (
@@ -51,10 +54,11 @@ export default async function DisposalPage() {
         reason: r.reason,
         status: r.status,
         requestedBy: r.requestedBy.name,
-        itApprovedBy: r.itApprovedBy?.name ?? null,
-        financeApprovedBy: r.financeApprovedBy?.name ?? null,
+        approvedBy: r.itApprovedBy?.name ?? null,
+        signedBy: r.signedBy?.name ?? null,
+        signatureData: r.signatureData,
+        signedAt: r.signedAt ? r.signedAt.toISOString() : null,
         certificateName: r.certificateName,
-        certificateRef: r.certificateRef,
         createdAt: r.createdAt.toISOString(),
         completedAt: r.completedAt ? r.completedAt.toISOString() : null,
         acquisitionCost: r.asset.acquisitionCost,
@@ -71,8 +75,7 @@ export default async function DisposalPage() {
           category: a.category.name,
         }))}
       canRequest={canRequest}
-      canApproveIt={canApproveIt}
-      canApproveFinance={canApproveFinance}
+      canApprove={canApprove}
       canFinance={session.can("finance:view")}
     />
   );

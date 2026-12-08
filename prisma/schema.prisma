@@ -72,6 +72,7 @@ model User {
   disposalRequests  DisposalRequest[]   @relation("DisposalRequestedBy")
   disposalItApprove DisposalRequest[]   @relation("DisposalItApproved")
   disposalFinApprove DisposalRequest[]  @relation("DisposalFinApproved")
+  disposalSigned    DisposalRequest[]   @relation("DisposalSignedBy")
   auditLogs         AuditLog[]
 }
 
@@ -267,20 +268,24 @@ model Variance {
 }
 
 model DisposalRequest {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   assetId        String
-  asset          Asset    @relation(fields: [assetId], references: [id])
+  asset          Asset        @relation(fields: [assetId], references: [id])
   reason         String
-  status         String   @default("PENDING")
+  status         String       @default("PENDING")
   requestedById  String
-  requestedBy    User     @relation("DisposalRequestedBy", fields: [requestedById], references: [id])
+  requestedBy    User         @relation("DisposalRequestedBy", fields: [requestedById], references: [id])
   itApprovedById String?
-  itApprovedBy   User?    @relation("DisposalItApproved", fields: [itApprovedById], references: [id])
+  itApprovedBy   User?        @relation("DisposalItApproved", fields: [itApprovedById], references: [id])
   financeApprovedById String?
-  financeApprovedBy User? @relation("DisposalFinApproved", fields: [financeApprovedById], references: [id])
+  financeApprovedBy User?     @relation("DisposalFinApproved", fields: [financeApprovedById], references: [id])
+  signedById     String?
+  signedBy       User?        @relation("DisposalSignedBy", fields: [signedById], references: [id])
+  signatureData  String?
+  signedAt       DateTime?
   certificateName String?
   certificateRef  String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now())
   completedAt    DateTime?
 }
 

@@ -26,7 +26,7 @@
 
 - **Audits & Cycle Counts** (`/audits`) — Physical verification tools. Start a cycle count for a site, scan asset QR codes with a device camera, or enter tags manually. Scans are queued in the browser when the connection drops and sync when it returns. Variances are recorded for missing, misplaced, or unexpected assets.
 
-- **Disposal** (`/disposal`) — Controlled retirement of equipment. A disposal request needs dual approval from IT and Finance before it can complete. Completed disposals produce a certificate and move the asset to the Retired / Disposed lifecycle state.
+- **Disposal** (`/disposal`) — Controlled retirement of equipment with a Finance-free two-person flow: an **IT Manager** raises the request, the **Head of IT** approves it and then signs digitally to complete it (the signature is the sanitization evidence; no certificates are uploaded), moving the asset to the Retired / Disposed lifecycle state. Super Admin has read-only oversight of this section.
 
 - **Reports** (`/reports`) — Board-ready reporting in three tabs:
   - **TCO portfolio** — total cost of ownership by category, site, business unit, and country.
@@ -71,6 +71,7 @@ The sign-in page (`/`) has a single path: work email + password.
 
 ## Recent Changes
 
+- **8 December 2026** — Disposal & Sanitization overhauled to a Finance-free two-person flow: **IT Managers** raise requests, the **Head of IT** approves and then **signs** the disposal complete with a digital signature (replacing certificate upload and the Finance approval step entirely); Super Admin has read-only oversight. Legacy dual-approval requests migrate to the new Approved state.
 - **8 December 2026** — Alerts are now sorted **latest-first** (by when each alert became relevant — activity time or threshold-entry time), with groups ordered by their newest item, so the most recent information always sits at the top of `/dashboard/alerts`.
 - **8 December 2026** — Fixed a false "could not register asset" error toast: `createAsset` ends in a redirect to the new asset page, which the toast wrapper misread as failure. Redirects are now detected, a success toast is queued for the destination page, and navigation proceeds. Also restricted the **backend** (`/api-docs` and its user-admin actions and health counts) to **Super Admin and Head of IT only** — IT Managers are redirected to the dashboard, since the backend controls sign-in accounts.
 - **8 December 2026** — Alerts tuned and made live: warranty/licence alerts now fire only within 20 days (10–19 days = warning, under 10 days or expired = critical); successful actions across the web raise toasts (asset created, custody signed, repair resolved, user created…); the alerts page polls every 20s and pops a toast + refreshes when new activity lands; and the top-bar bell lost its numeric badge for a **green glowing dot** that appears on new activity and clears when the bell is clicked (per-user seen state).
@@ -103,7 +104,7 @@ The sign-in page (`/`) has a single path: work email + password.
 - **To find an asset** — Go to Asset Registry and search by asset tag, name, serial number, custodian, or site. Open a row to see the full profile.
 - **To hand over equipment** — Go to Custody & Handover, choose the asset and custodian, and capture the signature on screen.
 - **To run a stock check** — Go to Audits, create a cycle count for a site, then scan QR labels with the camera or type tags manually.
-- **To retire equipment** — Raise a disposal request. It needs both IT and Finance approval before a certificate is issued.
+- **To retire equipment** — An IT Manager raises a disposal request; the Head of IT inspects, approves, and signs it complete (no Finance step, no certificate upload).
 - **To review financial exposure** — Sign in as Procurement & Finance or IT Manager and open Reports.
 - **To see who changed what** — Open Audit Trail. Every change is listed with actor, UTC time, IP address, and a before/after comparison.
 - **To change the site name or branding** — Edit the Alpha Mead name and logo in `components/Logo.tsx` and the metadata in `app/layout.tsx`.

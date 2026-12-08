@@ -238,19 +238,19 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
   }
 
   for (const disposal of input.pendingDisposals) {
-    const awaitingFinance = disposal.status === "IT_APPROVED";
+    const awaitingSignature = disposal.status !== "PENDING";
     push({
       id: `disposal:${disposal.id}:${disposal.status}`,
-      severity: awaitingFinance ? "warning" : "info",
+      severity: awaitingSignature ? "warning" : "info",
       group: "Approvals",
       icon: "trash",
-      title: awaitingFinance
-        ? "Disposal awaiting Finance approval"
-        : "Disposal awaiting IT approval",
+      title: awaitingSignature
+        ? "Disposal approved — awaiting signature"
+        : "Disposal awaiting Head of IT approval",
       detail: `${disposal.asset?.name ?? "Asset"} (${disposal.asset?.tag ?? "—"})`,
       href: "/disposal",
       roles: ALL_ROLES,
-      actionableBy: awaitingFinance ? ["super_admin"] : ALL_ROLES,
+      actionableBy: ["head_of_it"],
       timestamp: disposal.createdAt.toISOString(),
       daysUntil: null,
     });
@@ -450,7 +450,8 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       REPAIR_OPENED: { title: "Repair ticket opened", group: "Repairs & loaners", icon: "wrench", severity: "warning", href: "/repairs" },
       REPAIR_RESOLVED: { title: "Repair resolved", group: "Repairs & loaners", icon: "check", severity: "info", href: "/repairs" },
       DISPOSAL_REQUESTED: { title: "Disposal requested", group: "Approvals", icon: "trash", severity: "warning", href: "/disposal" },
-      DISPOSAL_IT_APPROVED: { title: "Disposal IT-approved — awaiting Finance", group: "Approvals", icon: "trash", severity: "warning", href: "/disposal" },
+      DISPOSAL_IT_APPROVED: { title: "Disposal approved by Head of IT — awaiting signature", group: "Approvals", icon: "trash", severity: "warning", href: "/disposal" },
+      DISPOSAL_APPROVED: { title: "Disposal approved by Head of IT — awaiting signature", group: "Approvals", icon: "trash", severity: "warning", href: "/disposal" },
       DISPOSAL_COMPLETED: { title: "Disposal completed with certificate", group: "Compliance & data quality", icon: "check", severity: "info", href: "/disposal" },
       PO_CREATED: { title: "Purchase order created", group: "Asset activity", icon: "package", severity: "info", href: "/intake" },
       STOCK_RECEIVED: { title: "Stock received into registry", group: "Asset activity", icon: "package", severity: "info", href: "/intake" },
@@ -555,9 +556,9 @@ const ACTIVITY_TITLES: Record<string, { title: string; icon: string; tone: Activ
   LOANER_CHECKED_OUT: { title: "Loaner issued", icon: "wrench", tone: "neutral" },
   LOANER_RETURNED: { title: "Loaner returned successfully", icon: "check", tone: "brand" },
   DISPOSAL_REQUESTED: { title: "Disposal requested", icon: "trash", tone: "warning" },
-  DISPOSAL_IT_APPROVED: { title: "Disposal IT-approved", icon: "trash", tone: "neutral" },
-  DISPOSAL_FINANCE_APPROVED: { title: "Disposal Finance-approved", icon: "trash", tone: "neutral" },
-  DISPOSAL_COMPLETED: { title: "Disposal completed successfully", icon: "check", tone: "brand" },
+  DISPOSAL_IT_APPROVED: { title: "Disposal approved by Head of IT", icon: "trash", tone: "neutral" },
+  DISPOSAL_APPROVED: { title: "Disposal approved by Head of IT", icon: "trash", tone: "neutral" },
+  DISPOSAL_COMPLETED: { title: "Disposal completed — signed", icon: "check", tone: "brand" },
   APPROVAL: { title: "Disposal approval granted", icon: "trash", tone: "neutral" },
   PO_CREATED: { title: "Purchase order created", icon: "package", tone: "neutral" },
   STOCK_RECEIVED: { title: "Stock received successfully", icon: "package", tone: "brand" },

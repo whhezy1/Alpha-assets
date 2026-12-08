@@ -101,7 +101,7 @@ export default async function DashboardPage() {
     }),
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 60 }),
     prisma.disposalRequest.findMany({
-      where: { status: { in: ["PENDING", "IT_APPROVED"] } },
+      where: { status: { in: ["PENDING", "APPROVED"] } },
       include: { asset: { select: { tag: true, name: true } } },
       orderBy: { createdAt: "asc" },
       take: 20,

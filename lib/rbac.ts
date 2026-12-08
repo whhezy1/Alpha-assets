@@ -15,7 +15,6 @@ export type Permission =
   | "audit:write"
   | "disposal:request"
   | "disposal:approve:it"
-  | "disposal:approve:finance"
   | "report:read"
   | "auditlog:read"
   | "finance:view"
@@ -48,7 +47,6 @@ const ALL_PERMISSIONS: Permission[] = [
   "audit:write",
   "disposal:request",
   "disposal:approve:it",
-  "disposal:approve:finance",
   "report:read",
   "auditlog:read",
   "finance:view",
@@ -83,9 +81,9 @@ export const ROLES: RoleDefinition[] = [
     key: "super_admin",
     label: "Super Admin",
     short: "Super Admin",
-    description: "Full control across every module, user administration, and both disposal approvals.",
+    description: "Full control across every module and user administration. Deliberately excluded from the disposal workflow (IT Manager raises, Head of IT approves and signs).",
     scope: "global",
-    permissions: ALL_PERMISSIONS,
+    permissions: ALL_PERMISSIONS.filter((p) => !p.startsWith("disposal:")),
     seedName: "Super Admin",
     seedTitle: "Super Admin — full console",
   },
@@ -93,9 +91,9 @@ export const ROLES: RoleDefinition[] = [
     key: "head_of_it",
     label: "Head of IT",
     short: "Head of IT",
-    description: "IT leadership accountable for the full estate, approvals, and executive reporting.",
+    description: "IT leadership accountable for the full estate — approves disposal requests and signs their completion, plus executive reporting.",
     scope: "global",
-    permissions: LEADERSHIP_PERMISSIONS,
+    permissions: LEADERSHIP_PERMISSIONS.filter((p) => p !== "disposal:request"),
     seedName: "Head of IT",
     seedTitle: "Head of IT",
   },
@@ -103,9 +101,9 @@ export const ROLES: RoleDefinition[] = [
     key: "manager",
     label: "IT Manager",
     short: "IT Manager",
-    description: "Runs the asset estate day-to-day: registry, procurement, custody, audits, repairs, licences, and reporting.",
+    description: "Runs the asset estate day-to-day: registry, procurement, custody, audits, repairs, licences, reporting — and raises disposal requests for Head of IT approval.",
     scope: "global",
-    permissions: LEADERSHIP_PERMISSIONS,
+    permissions: LEADERSHIP_PERMISSIONS.filter((p) => p !== "disposal:approve:it"),
     seedName: "IT Manager",
     seedTitle: "IT Manager — full console",
   },

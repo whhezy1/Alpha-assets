@@ -5,6 +5,13 @@ import { prisma } from "@/lib/db";
 import { clientIp, requireCan } from "@/lib/guard";
 import { writeAudit } from "@/lib/audit";
 
+/**
+ * Disposal workflow (Finance-free by design):
+ *   IT Manager raises (PENDING) → Head of IT approves (APPROVED) →
+ *   Head of IT signs to complete (COMPLETED, asset Retired/Disposed).
+ * Super Admin is deliberately excluded from raising/approving/signing.
+ */
+
 function str(fd: FormData, key: string): string | null {
   const v = fd.get(key);
   if (typeof v !== "string" || v.trim() === "") return null;
@@ -13,6 +20,9 @@ function str(fd: FormData, key: string): string | null {
 
 export async function requestDisposal(formData: FormData): Promise<void> {
   const session = await requireCan("disposal:request");
+  if (session.user.role !== "manager") {
+    throw new Error("Only IT Managers can raise disposal requests.");
+  }
   const assetId = str(formData, "assetId");
   const reason = str(formData, "reason");
   if (!assetId || !reason) throw new Error("Asset and reason are required.");
@@ -22,7 +32,7 @@ export async function requestDisposal(formData: FormData): Promise<void> {
   if (asset.status === "Retired/Disposed") throw new Error("Asset is already disposed.");
 
   const existing = await prisma.disposalRequest.findFirst({
-    where: { assetId, status: { in: ["PENDING", "IT_APPROVED", "APPROVED"] } },
+    where: { assetId, status: { in: ["PENDING", "APPROVED", "IT_APPROVED", "FINANCE_APPROVED"] } },
   });
   if (existing) throw new Error("An open disposal request already exists for this asset.");
 
@@ -42,21 +52,28 @@ export async function requestDisposal(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/disposal");
+  revalidatePath("/dashboard/alerts");
 }
 
 export async function approveDisposal(formData: FormData): Promise<void> {
   const session = await requireCan("disposal:approve:it");
+  if (session.user.role !== "head_of_it") {
+    throw new Error("Only the Head of IT can approve disposal requests.");
+  }
   const requestId = str(formData, "requestId");
   if (!requestId) throw new Error("Missing disposal request.");
 
   const request = await prisma.disposalRequest.findUnique({ where: { id: requestId } });
   if (!request) throw new Error("Disposal request not found.");
+  if (request.status !== "PENDING" && request.status !== "IT_APPROVED") {
+    throw new Error(`Disposal request is ${request.status} — only Pending requests can be approved.`);
+  }
 
   const next = await prisma.disposalRequest.update({
     where: { id: requestId },
     data: {
       itApprovedById: session.user.id,
-      status: request.financeApprovedById ? "APPROVED" : "IT_APPROVED",
+      status: "APPROVED",
     },
   });
 
@@ -64,7 +81,7 @@ export async function approveDisposal(formData: FormData): Promise<void> {
     entityType: "DisposalRequest",
     entityId: requestId,
     assetId: request.assetId,
-    action: "DISPOSAL_IT_APPROVED",
+    action: "DISPOSAL_APPROVED",
     actorId: session.user.id,
     actorName: session.user.name,
     ip: await clientIp(),
@@ -73,59 +90,40 @@ export async function approveDisposal(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/disposal");
+  revalidatePath("/dashboard/alerts");
 }
 
-export async function financeApproveDisposal(formData: FormData): Promise<void> {
-  const session = await requireCan("disposal:approve:finance");
-  const requestId = str(formData, "requestId");
-  if (!requestId) throw new Error("Missing disposal request.");
-
-  const request = await prisma.disposalRequest.findUnique({ where: { id: requestId } });
-  if (!request) throw new Error("Disposal request not found.");
-
-  const next = await prisma.disposalRequest.update({
-    where: { id: requestId },
-    data: {
-      financeApprovedById: session.user.id,
-      status: request.itApprovedById ? "APPROVED" : "PENDING",
-    },
-  });
-
-  await writeAudit({
-    entityType: "DisposalRequest",
-    entityId: requestId,
-    assetId: request.assetId,
-    action: "DISPOSAL_FINANCE_APPROVED",
-    actorId: session.user.id,
-    actorName: session.user.name,
-    ip: await clientIp(),
-    before: { status: request.status },
-    after: { status: next.status },
-  });
-
-  revalidatePath("/disposal");
-}
-
-export async function attachCertificate(formData: FormData): Promise<void> {
+/**
+ * Head of IT signs the disposal complete (digital signature replaces the
+ * old certificate upload). The asset moves to Retired/Disposed.
+ */
+export async function completeDisposal(formData: FormData): Promise<void> {
   const session = await requireCan("disposal:approve:it");
+  if (session.user.role !== "head_of_it") {
+    throw new Error("Only the Head of IT can sign and complete disposals.");
+  }
   const requestId = str(formData, "requestId");
-  const certificateName = str(formData, "certificateName");
-  const certificateRef = str(formData, "certificateRef");
-  if (!requestId || !certificateName) throw new Error("Certificate name is required.");
-
-  const request = await prisma.disposalRequest.findUnique({ where: { id: requestId } });
-  if (!request) throw new Error("Disposal request not found.");
-  if (!request.itApprovedById || !request.financeApprovedById) {
-    throw new Error("Both IT and Finance approvals are required before disposal.");
+  const signatureData = str(formData, "signatureData");
+  if (!requestId) throw new Error("Missing disposal request.");
+  if (!signatureData || !signatureData.startsWith("data:image/")) {
+    throw new Error("A signature is required to complete this disposal.");
   }
 
+  const request = await prisma.disposalRequest.findUnique({ where: { id: requestId } });
+  if (!request) throw new Error("Disposal request not found.");
+  if (!["APPROVED", "IT_APPROVED", "FINANCE_APPROVED"].includes(request.status)) {
+    throw new Error("This disposal request has not been approved yet.");
+  }
+
+  const signedAt = new Date();
   await prisma.disposalRequest.update({
     where: { id: requestId },
     data: {
       status: "COMPLETED",
-      certificateName,
-      certificateRef,
-      completedAt: new Date(),
+      signatureData,
+      signedById: session.user.id,
+      signedAt,
+      completedAt: signedAt,
     },
   });
 
@@ -143,10 +141,16 @@ export async function attachCertificate(formData: FormData): Promise<void> {
     actorName: session.user.name,
     ip: await clientIp(),
     before: { status: request.status },
-    after: { status: "COMPLETED", certificateName, certificateRef, assetStatus: "Retired/Disposed" },
+    after: {
+      status: "COMPLETED",
+      signedBy: session.user.name,
+      signedAt: signedAt.toISOString(),
+      assetStatus: "Retired/Disposed",
+    },
   });
 
   revalidatePath("/disposal");
   revalidatePath("/assets");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/alerts");
 }

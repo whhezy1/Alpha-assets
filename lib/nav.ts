@@ -64,7 +64,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/disposal",
     label: "Disposal & Sanitization",
     icon: "disposal",
-    permissions: ["disposal:request", "disposal:approve:it", "disposal:approve:finance", "auditlog:read"],
+    permissions: ["disposal:request", "disposal:approve:it", "auditlog:read"],
     group: "Compliance",
     hint: "Dual approval, destruction certificates",
   },

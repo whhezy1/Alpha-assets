@@ -174,11 +174,10 @@ export const SERVER_ACTIONS: ServerActionEntry[] = [
   { group: "Audits & Cycle Counts", name: "recordScan", file: "app/actions/audits.ts", permission: "audit:write", description: "Record a scanned tag result; supports the offline scan queue." },
   { group: "Audits & Cycle Counts", name: "completeCycleCount", file: "app/actions/audits.ts", permission: "audit:write", description: "Close a count and compute variances." },
   { group: "Audits & Cycle Counts", name: "resolveVariance", file: "app/actions/audits.ts", permission: "audit:write", description: "Mark a missing/misplaced variance as resolved." },
-  // Disposal
-  { group: "Disposal", name: "requestDisposal", file: "app/actions/disposal.ts", permission: "disposal:request", description: "Raise a retirement request for an asset." },
-  { group: "Disposal", name: "approveDisposal", file: "app/actions/disposal.ts", permission: "disposal:approve:it", description: "First (IT) approval of a disposal request." },
-  { group: "Disposal", name: "financeApproveDisposal", file: "app/actions/disposal.ts", permission: "disposal:approve:finance", description: "Second (Finance) approval — dual control is enforced." },
-  { group: "Disposal", name: "attachCertificate", file: "app/actions/disposal.ts", permission: "disposal:approve:it", description: "Attach the sanitization certificate and complete the disposal." },
+  // Disposal (Finance-free: Manager raises, Head of IT approves and signs)
+  { group: "Disposal", name: "requestDisposal", file: "app/actions/disposal.ts", permission: "disposal:request", description: "Raise a retirement request for an asset. IT Manager role only." },
+  { group: "Disposal", name: "approveDisposal", file: "app/actions/disposal.ts", permission: "disposal:approve:it", description: "Head of IT approval of a disposal request (PENDING → APPROVED)." },
+  { group: "Disposal", name: "completeDisposal", file: "app/actions/disposal.ts", permission: "disposal:approve:it", description: "Head of IT signs the disposal complete with a digital signature; the asset moves to Retired/Disposed." },
   // Onboarding
   { group: "Onboarding & Offboarding", name: "toggleOnboardingItem", file: "app/actions/onboarding.ts", permission: "asset:write", description: "Tick a new-joiner checklist item (hardware, M365 seat, enrolment…). " },
   { group: "Onboarding & Offboarding", name: "recordDeviceReturn", file: "app/actions/onboarding.ts", permission: "custody:write", description: "Record a device returned by a leaver against their exit case." },

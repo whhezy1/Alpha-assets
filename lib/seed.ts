@@ -169,6 +169,13 @@ async function ensureBootstrapAndCleanup(): Promise<void> {
     where: { role: { notIn: ["super_admin", "head_of_it", "manager"] } },
     data: { role: "manager" },
   });
+
+  // One-way migration for the Finance-free disposal workflow: legacy
+  // dual-approval statuses collapse into APPROVED (awaiting signature).
+  await prisma.disposalRequest.updateMany({
+    where: { status: { in: ["IT_APPROVED", "FINANCE_APPROVED"] } },
+    data: { status: "APPROVED" },
+  });
 }
 
 async function doSeed(): Promise<void> {
@@ -663,7 +670,7 @@ async function doSeed(): Promise<void> {
   // ---- Disposal requests ---------------------------------------------------
   const retired = assetRows.filter((a) => a.status === "Retired/Disposed").slice(0, 6);
   const disposalRows = retired.map((a, i) => {
-    const status = i < 2 ? "COMPLETED" : i < 4 ? "IT_APPROVED" : "PENDING";
+    const status = i < 2 ? "COMPLETED" : i < 4 ? "APPROVED" : "PENDING";
     return {
       id: `disp_${i + 1}`,
       assetId: a.id,
@@ -679,9 +686,9 @@ async function doSeed(): Promise<void> {
       status,
       requestedById: "u_admin",
       itApprovedById: status !== "PENDING" ? "u_admin" : null,
-      financeApprovedById: status === "COMPLETED" ? "u_admin" : null,
-      certificateName: status === "COMPLETED" ? `Sanitization-Cert-${a.tag}.pdf` : null,
-      certificateRef: status === "COMPLETED" ? `NIST800-88-${String(4821 + i)}` : null,
+      signedById: status === "COMPLETED" ? "u_admin" : null,
+      signatureData: status === "COMPLETED" ? "data:image/svg+xml;base64,c2lnbmVk" : null,
+      signedAt: status === "COMPLETED" ? daysFromNow(-(4 + i)) : null,
       createdAt: daysFromNow(-(10 + i * 4)),
       completedAt: status === "COMPLETED" ? daysFromNow(-(4 + i)) : null,
     };

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Trash2,
   Plus,
@@ -10,21 +10,22 @@ import {
   ShieldAlert,
   CheckCircle2,
   FileCheck2,
-  Printer,
   ArrowRight,
   Search,
   Wrench,
   AlertTriangle,
+  PenLine,
+  Eye,
 } from "lucide-react";
-import { approveDisposal, attachCertificate, financeApproveDisposal, requestDisposal } from "@/app/actions/disposal";
+import { approveDisposal, completeDisposal, requestDisposal } from "@/app/actions/disposal";
 import { dateShort, money, relative } from "@/lib/format";
 import { PrintButton } from "@/components/PrintButton";
+import { useToast } from "@/components/Toast";
 import {
   Badge,
   Field,
   PageHeader,
   Panel,
-  SectionTitle,
   btn,
   cn,
   inputClass,
@@ -42,10 +43,11 @@ type Request_ = {
   reason: string;
   status: string;
   requestedBy: string;
-  itApprovedBy: string | null;
-  financeApprovedBy: string | null;
+  approvedBy: string | null;
+  signedBy: string | null;
+  signatureData: string | null;
+  signedAt: string | null;
   certificateName: string | null;
-  certificateRef: string | null;
   createdAt: string;
   completedAt: string | null;
   acquisitionCost: number | null;
@@ -57,29 +59,108 @@ const FLAGS: Record<string, string> = { NG: "🇳🇬", GH: "🇬🇭", CI: "�
 const STATUS_TONE: Record<string, "warning" | "info" | "brand" | "muted" | "danger"> = {
   PENDING: "warning",
   IT_APPROVED: "info",
+  FINANCE_APPROVED: "info",
   APPROVED: "info",
   COMPLETED: "brand",
 };
+
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: "Pending Head approval",
+  IT_APPROVED: "Approved — awaiting signature",
+  FINANCE_APPROVED: "Approved — awaiting signature",
+  APPROVED: "Approved — awaiting signature",
+  COMPLETED: "Completed",
+};
+
+function stageOf(r: Request_): "pending" | "approved" | "completed" {
+  if (r.status === "COMPLETED") return "completed";
+  if (r.status === "PENDING") return "pending";
+  return "approved";
+}
 
 export function DisposalClient({
   requests,
   assets,
   canRequest,
-  canApproveIt,
-  canApproveFinance,
+  canApprove,
   canFinance,
 }: {
   requests: Request_[];
   assets: { id: string; tag: string; name: string; status: string; site: string; category: string }[];
   canRequest: boolean;
-  canApproveIt: boolean;
-  canApproveFinance: boolean;
+  canApprove: boolean;
   canFinance: boolean;
 }) {
+  const toast = useToast();
   const [tab, setTab] = useState<"pipeline" | "completed">("pipeline");
   const [newOpen, setNewOpen] = useState(false);
-  const [certFor, setCertFor] = useState<Request_ | null>(null);
+  const [signFor, setSignFor] = useState<Request_ | null>(null);
+  const [viewSigFor, setViewSigFor] = useState<Request_ | null>(null);
   const [query, setQuery] = useState("");
+
+  // Signature pad state (custody-style canvas)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sigInputRef = useRef<HTMLInputElement | null>(null);
+  const drawingRef = useRef(false);
+  const [hasDrawn, setHasDrawn] = useState(false);
+
+  useEffect(() => {
+    if (!signFor) return;
+    drawingRef.current = false;
+    const raf = requestAnimationFrame(() => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (canvas && ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#141414";
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [signFor]);
+
+  function openSign(r: Request_) {
+    setHasDrawn(false);
+    setSignFor(r);
+  }
+
+  function padPoint(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  }
+  function padStart(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    const pt = padPoint(e);
+    if (!canvas || !ctx || !pt) return;
+    canvas.setPointerCapture(e.pointerId);
+    drawingRef.current = true;
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+    ctx.stroke();
+    setHasDrawn(true);
+  }
+  function padMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawingRef.current) return;
+    const ctx = canvasRef.current?.getContext("2d");
+    const pt = padPoint(e);
+    if (!ctx || !pt) return;
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+  }
+  function padClear() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasDrawn(false);
+  }
 
   const pipeline = requests.filter((r) => r.status !== "COMPLETED");
   const completed = requests.filter((r) => r.status === "COMPLETED");
@@ -97,20 +178,28 @@ export function DisposalClient({
     );
   }, [list, query]);
 
-  const awaitingIt = pipeline.filter((r) => !r.itApprovedBy).length;
-  const awaitingFinance = pipeline.filter((r) => !r.financeApprovedBy).length;
-  const certPending = requests.filter((r) => r.status === "APPROVED" && r.itApprovedBy && r.financeApprovedBy).length;
+  const awaitingHead = pipeline.filter((r) => stageOf(r) === "pending").length;
+  const awaitingSignature = pipeline.filter((r) => stageOf(r) === "approved").length;
+
+  function inspectRequests() {
+    setTab("pipeline");
+    document.getElementById("disposal-requests")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   return (
     <div className="animate-fade-up">
       <PageHeader
         eyebrow="Secure retirement"
         title="Disposal & Sanitization"
-        description="No asset can be retired without dual IT + Finance approval and an NIST 800-88-aligned destruction certificate on file."
+        description="IT Managers raise disposal requests; the Head of IT approves and signs completion. No asset retires without a signed disposal."
         actions={
           canRequest ? (
             <button type="button" onClick={() => setNewOpen(true)} className={btn.primary}>
               <Plus /> Raise disposal request
+            </button>
+          ) : canApprove ? (
+            <button type="button" onClick={inspectRequests} className={btn.primary}>
+              <Search /> Inspect disposal requests
             </button>
           ) : undefined
         }
@@ -118,9 +207,9 @@ export function DisposalClient({
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Awaiting IT approval", value: awaitingIt, icon: ShieldCheck, tone: awaitingIt ? "text-warning" : "text-muted" },
-          { label: "Awaiting Finance", value: awaitingFinance, icon: ShieldCheck, tone: awaitingFinance ? "text-warning" : "text-muted" },
-          { label: "Certificate pending", value: certPending, icon: FileCheck2, tone: certPending ? "text-info" : "text-muted" },
+          { label: "Awaiting Head approval", value: awaitingHead, icon: ShieldCheck, tone: awaitingHead ? "text-warning" : "text-muted" },
+          { label: "Awaiting signature", value: awaitingSignature, icon: PenLine, tone: awaitingSignature ? "text-info" : "text-muted" },
+          { label: "Open requests", value: pipeline.length, icon: Trash2, tone: pipeline.length ? "text-warning" : "text-muted" },
           { label: "Completed disposals", value: completed.length, icon: CheckCircle2, tone: "text-accent" },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
@@ -133,7 +222,7 @@ export function DisposalClient({
         ))}
       </div>
 
-      <Panel className="overflow-hidden">
+      <Panel id="disposal-requests" className="scroll-mt-24 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
           <div className="flex gap-1">
             {[
@@ -164,7 +253,7 @@ export function DisposalClient({
 
         <div className="divide-y divide-line">
           {filtered.map((r) => {
-            const bothApproved = Boolean(r.itApprovedBy && r.financeApprovedBy);
+            const stage = stageOf(r);
             return (
               <div key={r.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -177,15 +266,16 @@ export function DisposalClient({
                           : "border-warning/25 bg-warning/10 text-warning",
                       )}
                     >
-                      {r.status === "COMPLETED" ? <FileCheck2 className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+                      {r.status === "COMPLETED" ? <CheckCircle2 className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
                     </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link href={`/assets/${r.assetId}`} className="text-[12px] font-medium text-foreground hover:text-accent">
                           {r.assetName}
                         </Link>
-                        <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{r.status.replaceAll("_", " ")}</Badge>
-                        {r.status === "COMPLETED" && <Badge tone="brand">Certificate on file</Badge>}
+                        <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{STATUS_LABEL[r.status] ?? r.status.replaceAll("_", " ")}</Badge>
+                        {r.status === "COMPLETED" && r.signatureData && <Badge tone="brand">Signed</Badge>}
+                        {r.status === "COMPLETED" && !r.signatureData && r.certificateName && <Badge tone="brand">Certificate on file</Badge>}
                       </div>
                       <p className="mt-0.5 font-[family-name:var(--font-mono)] text-[10px] text-muted-2">
                         {r.tag} · {r.category} · {FLAGS[r.country]} {r.site}
@@ -198,30 +288,44 @@ export function DisposalClient({
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {canApproveIt && !r.itApprovedBy && r.status !== "COMPLETED" && (
-                      <form action={approveDisposal}>
+                    {canApprove && stage === "pending" && (
+                      <form
+                        action={async (fd) => {
+                          try {
+                            await approveDisposal(fd);
+                            toast?.toast({ title: "Disposal approved successfully", detail: r.tag });
+                          } catch (e) {
+                            toast?.toast({
+                              title: "Could not approve disposal",
+                              detail: e instanceof Error ? e.message : undefined,
+                              tone: "error",
+                            });
+                          }
+                        }}
+                      >
                         <input type="hidden" name="requestId" value={r.id} />
                         <button type="submit" className={btn.small}>
-                          <ShieldCheck /> IT approve
+                          <ShieldCheck /> Approve
                         </button>
                       </form>
                     )}
-                    {canApproveFinance && !r.financeApprovedBy && r.status !== "COMPLETED" && (
-                      <form action={financeApproveDisposal}>
-                        <input type="hidden" name="requestId" value={r.id} />
-                        <button type="submit" className={btn.small}>
-                          <ShieldCheck /> Finance approve
-                        </button>
-                      </form>
-                    )}
-                    {bothApproved && r.status !== "COMPLETED" && canApproveIt && (
-                      <button type="button" onClick={() => setCertFor(r)} className={cn(btn.small, "border-accent/30 bg-accent/10 text-accent")}>
-                        <FileCheck2 /> Attach certificate
+                    {canApprove && stage === "approved" && (
+                      <button
+                        type="button"
+                        onClick={() => openSign(r)}
+                        className={cn(btn.small, "border-accent/30 bg-accent/10 text-accent")}
+                      >
+                        <PenLine /> Sign &amp; complete
                       </button>
                     )}
-                    {r.status === "COMPLETED" && (
+                    {r.status === "COMPLETED" && r.signatureData && (
+                      <button type="button" onClick={() => setViewSigFor(r)} className={btn.small}>
+                        <Eye /> View signature
+                      </button>
+                    )}
+                    {r.status === "COMPLETED" && !r.signatureData && r.certificateName && (
                       <PrintButton className={btn.small}>
-                        <Printer /> Certificate
+                        <FileCheck2 /> Certificate
                       </PrintButton>
                     )}
                     <Link href={`/assets/${r.assetId}`} className={btn.small}>
@@ -233,24 +337,19 @@ export function DisposalClient({
                 {/* Approval chain */}
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-raised/50 px-2.5 py-1.5 text-[10px]">
                   <span className="flex items-center gap-1 text-muted">
-                    <CheckCircle2 className="h-3 w-3 text-brand" /> Requested
+                    <CheckCircle2 className="h-3 w-3 text-brand" /> Requested by {r.requestedBy}
                   </span>
                   <ArrowRight className="h-3 w-3 text-muted-2" />
-                  <span className={cn("flex items-center gap-1", r.itApprovedBy ? "text-accent" : "text-muted-2")}>
-                    {r.itApprovedBy ? <CheckCircle2 className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
-                    IT {r.itApprovedBy ? `· ${r.itApprovedBy}` : "pending"}
+                  <span className={cn("flex items-center gap-1", r.approvedBy ? "text-accent" : "text-muted-2")}>
+                    {r.approvedBy ? <CheckCircle2 className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+                    Head of IT {r.approvedBy ? `· ${r.approvedBy}` : "pending"}
                   </span>
                   <ArrowRight className="h-3 w-3 text-muted-2" />
-                  <span className={cn("flex items-center gap-1", r.financeApprovedBy ? "text-accent" : "text-muted-2")}>
-                    {r.financeApprovedBy ? <CheckCircle2 className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
-                    Finance {r.financeApprovedBy ? `· ${r.financeApprovedBy}` : "pending"}
+                  <span className={cn("flex items-center gap-1", r.signedBy ? "text-accent" : "text-muted-2")}>
+                    {r.signedBy ? <PenLine className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+                    {r.signedBy ? `Signed · ${r.signedBy}` : r.certificateName ? `Certificate · ${r.certificateName}` : "Signature pending"}
                   </span>
-                  <ArrowRight className="h-3 w-3 text-muted-2" />
-                  <span className={cn("flex items-center gap-1", r.certificateName ? "text-accent" : "text-muted-2")}>
-                    {r.certificateName ? <FileCheck2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-                    {r.certificateName ?? "Certificate"}
-                  </span>
-                  {r.certificateRef && <span className="ml-auto font-[family-name:var(--font-mono)] text-muted-2">{r.certificateRef}</span>}
+                  {r.completedAt && <span className="ml-auto text-muted-2">Completed {dateShort(r.completedAt)}</span>}
                 </div>
               </div>
             );
@@ -260,7 +359,7 @@ export function DisposalClient({
               <CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-accent" />
               <p className="text-sm font-medium text-foreground">{tab === "pipeline" ? "No open disposal requests" : "No completed disposals"}</p>
               <p className="mt-1 text-xs text-muted-2">
-                {tab === "pipeline" ? "All retirement requests have cleared the approval gate." : "Completed disposals and certificates will appear here."}
+                {tab === "pipeline" ? "All retirement requests have cleared approval." : "Completed (signed) disposals will appear here."}
               </p>
             </div>
           )}
@@ -269,9 +368,9 @@ export function DisposalClient({
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
-          { icon: ShieldCheck, title: "Dual control", body: "IT and Finance must both sign off. One approver cannot complete the chain." },
-          { icon: FileCheck2, title: "Sanitization evidence", body: "Certificate name and NIST 800-88 reference are stored before the asset moves to Retired." },
-          { icon: Wrench, title: "State guard", body: "The lifecycle engine rejects Retired/Disposed without a completed certificate." },
+          { icon: ShieldCheck, title: "Two-person control", body: "An IT Manager raises the request; only the Head of IT can approve it. The requester cannot approve their own disposal." },
+          { icon: PenLine, title: "Signed completion", body: "The Head of IT signs digitally to complete a disposal — the signature, signer, and timestamp are stored as the evidence." },
+          { icon: Wrench, title: "State guard", body: "The lifecycle engine rejects Retired/Disposed without a completed, signed disposal on file." },
         ].map((c) => (
           <div key={c.title} className="rounded-xl border border-line bg-surface-raised/50 p-3">
             <c.icon className="mb-2 h-4 w-4 text-brand" />
@@ -294,7 +393,22 @@ export function DisposalClient({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form action={requestDisposal} onSubmit={() => setNewOpen(false)} className="space-y-3 p-5">
+            <form
+              action={async (fd) => {
+                try {
+                  await requestDisposal(fd);
+                  toast?.toast({ title: "Disposal request raised successfully" });
+                  setNewOpen(false);
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not raise disposal request",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
+              className="space-y-3 p-5"
+            >
               <Field label="Asset" required>
                 <select name="assetId" required className={selectClass}>
                   <option value="">Select asset…</option>
@@ -310,7 +424,7 @@ export function DisposalClient({
               </Field>
               <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-2">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
-                This creates an approval record. The asset remains in service until both approvals and the certificate are complete.
+                This creates an approval record. The asset remains in service until the Head of IT approves and signs the completion.
               </p>
               <div className="flex justify-end gap-2 border-t border-line pt-3">
                 <button type="button" onClick={() => setNewOpen(false)} className={btn.secondary}>
@@ -325,44 +439,124 @@ export function DisposalClient({
         </div>
       )}
 
-      {certFor && (
+      {signFor && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setCertFor(null)} />
-          <div className="relative my-auto w-full max-w-md rounded-2xl border border-line-strong bg-surface shadow-2xl">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setSignFor(null)} />
+          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Sanitization</p>
-                <h2 className="text-[15px] font-semibold text-foreground">Attach destruction certificate</h2>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Sanitization sign-off</p>
+                <h2 className="text-[15px] font-semibold text-foreground">Sign &amp; complete disposal</h2>
               </div>
-              <button type="button" onClick={() => setCertFor(null)} className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted">
+              <button type="button" onClick={() => setSignFor(null)} className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted">
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form action={attachCertificate} onSubmit={() => setCertFor(null)} className="space-y-3 p-5">
-              <input type="hidden" name="requestId" value={certFor.id} />
+            <form
+              action={async (fd) => {
+                try {
+                  await completeDisposal(fd);
+                  toast?.toast({
+                    title: "Disposal completed successfully",
+                    detail: signFor.tag,
+                  });
+                  setSignFor(null);
+                } catch (e) {
+                  toast?.toast({
+                    title: "Could not complete disposal",
+                    detail: e instanceof Error ? e.message : undefined,
+                    tone: "error",
+                  });
+                }
+              }}
+              onSubmit={() => {
+                if (sigInputRef.current && canvasRef.current) {
+                  sigInputRef.current.value = canvasRef.current.toDataURL("image/png");
+                }
+              }}
+              className="space-y-3 p-5"
+            >
+              <input type="hidden" name="requestId" value={signFor.id} />
+              <input type="hidden" name="signatureData" ref={sigInputRef} defaultValue="" />
               <div className="rounded-lg border border-line bg-surface-raised/50 p-3">
-                <p className="text-[12px] font-medium text-foreground">{certFor.assetName}</p>
-                <p className="font-[family-name:var(--font-mono)] text-[10px] text-muted-2">{certFor.tag}</p>
+                <p className="text-[12px] font-medium text-foreground">{signFor.assetName}</p>
+                <p className="font-[family-name:var(--font-mono)] text-[10px] text-muted-2">{signFor.tag}</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Requested by {signFor.requestedBy} · Approved by {signFor.approvedBy ?? "Head of IT"}
+                </p>
               </div>
-              <Field label="Certificate file name" required>
-                <input name="certificateName" required defaultValue={`Sanitization-Cert-${certFor.tag}.pdf`} className={inputClass} />
-              </Field>
-              <Field label="Certificate reference" hint="e.g. NIST 800-88 attestation ID">
-                <input name="certificateRef" placeholder="NIST800-88-0000" className={inputClass} />
-              </Field>
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                    Head of IT signature
+                  </span>
+                  <button type="button" onClick={padClear} className="text-[10px] text-muted-2 hover:text-foreground">
+                    Clear
+                  </button>
+                </div>
+                <div className="rounded-lg border border-line-strong bg-white p-1">
+                  <canvas
+                    ref={canvasRef}
+                    width={640}
+                    height={200}
+                    className="h-44 w-full cursor-crosshair touch-none"
+                    onPointerDown={padStart}
+                    onPointerMove={padMove}
+                    onPointerUp={() => { drawingRef.current = false; }}
+                    onPointerLeave={() => { drawingRef.current = false; }}
+                    aria-label="Signature pad"
+                  />
+                </div>
+                {!hasDrawn && (
+                  <p className="mt-1 text-[10px] text-muted-2">Draw your signature above to enable completion.</p>
+                )}
+              </div>
               <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-2">
                 <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-brand" />
-                Attaching the certificate completes the disposal and moves the asset to Retired/Disposed.
+                Signing completes this disposal and moves the asset to Retired/Disposed. Your signature,
+                name, and timestamp are stored as the sanitization evidence.
               </p>
               <div className="flex justify-end gap-2 border-t border-line pt-3">
-                <button type="button" onClick={() => setCertFor(null)} className={btn.secondary}>
+                <button type="button" onClick={() => setSignFor(null)} className={btn.secondary}>
                   Cancel
                 </button>
-                <button type="submit" className={btn.primary}>
-                  <FileCheck2 /> Complete disposal
+                <button type="submit" disabled={!hasDrawn} className={btn.primary}>
+                  <PenLine /> Sign &amp; complete disposal
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {viewSigFor && (
+        <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 sm:p-8">
+          <div className="fixed inset-0 bg-[#141414]/40 backdrop-blur-sm" onClick={() => setViewSigFor(null)} />
+          <div className="relative my-auto w-full max-w-lg rounded-2xl border border-line-strong bg-surface shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand">Signed disposal</p>
+                <h2 className="text-[15px] font-semibold text-foreground">{viewSigFor.tag}</h2>
+              </div>
+              <button type="button" onClick={() => setViewSigFor(null)} className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-5">
+              <div className="rounded-lg border border-line bg-white p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={viewSigFor.signatureData ?? ""} alt={`Signature by ${viewSigFor.signedBy ?? "Head of IT"}`} className="w-full" />
+              </div>
+              <p className="text-[11px] text-muted">
+                Signed by <span className="font-medium text-foreground">{viewSigFor.signedBy ?? "Head of IT"}</span>
+                {viewSigFor.signedAt ? ` · ${dateShort(viewSigFor.signedAt)}` : ""}
+              </p>
+              <div className="flex justify-end border-t border-line pt-3">
+                <button type="button" onClick={() => setViewSigFor(null)} className={btn.secondary}>
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

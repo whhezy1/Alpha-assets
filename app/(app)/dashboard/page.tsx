@@ -89,7 +89,7 @@ export default async function DashboardPage() {
       }),
       prisma.disposalRequest.count({
         where: {
-          status: { in: ["PENDING", "IT_APPROVED", "APPROVED"] },
+          status: { in: ["PENDING", "APPROVED"] },
           ...(selfId ? { asset: scope } : siteId ? { asset: { siteId } } : {}),
         },
       }),
@@ -184,7 +184,6 @@ export default async function DashboardPage() {
   const canSeeDisposal =
     session.can("disposal:request") ||
     session.can("disposal:approve:it") ||
-    session.can("disposal:approve:finance") ||
     session.can("auditlog:read");
   const canSeeOnboarding =
     session.can("custody:write") ||
@@ -206,7 +205,7 @@ export default async function DashboardPage() {
       href: "/disposal",
       icon: ShieldAlert,
       title: `${openDisposals} disposal approvals in queue`,
-      detail: "Dual IT + Finance approval required",
+      detail: "Head of IT approval required",
       tone: openDisposals ? "warning" : "brand",
       show: canSeeDisposal,
     },
