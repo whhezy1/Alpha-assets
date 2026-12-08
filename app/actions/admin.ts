@@ -53,6 +53,17 @@ function rankError(actorRole: string, targetRole: string, newRole?: string): str
   return `Only a ${wantedLabel} or above can manage ${wantedLabel} accounts (you are ${actorLabel}).`;
 }
 
+/**
+ * Backend safety gate: user administration (this whole module) is restricted
+ * to Super Admin and Head of IT accounts. IT Managers use the main web app
+ * but cannot reach the backend user section or its actions.
+ */
+function backendAdminError(roleKey: string): string | null {
+  return roleKey === "super_admin" || roleKey === "head_of_it"
+    ? null
+    : "Backend user administration is restricted to Super Admin and Head of IT accounts.";
+}
+
 async function leadershipCount(excludeId?: string): Promise<number> {
   return prisma.user.count({
     where: {
@@ -79,6 +90,8 @@ function revalidateAdmin() {
 export async function createUser(formData: FormData): Promise<AdminResult> {
   const session = await requireCan("settings:write");
   const fail = (error: string): AdminResult => ({ ok: false, error });
+  const denied = backendAdminError(session.user.role);
+  if (denied) return fail(denied);
 
   const name = str(formData, "name");
   const emailRaw = str(formData, "email");
@@ -129,6 +142,8 @@ export async function createUser(formData: FormData): Promise<AdminResult> {
 export async function updateUser(formData: FormData): Promise<AdminResult> {
   const session = await requireCan("settings:write");
   const fail = (error: string): AdminResult => ({ ok: false, error });
+  const denied = backendAdminError(session.user.role);
+  if (denied) return fail(denied);
 
   const userId = str(formData, "userId");
   if (!userId) return fail("Missing user.");
@@ -182,6 +197,8 @@ export async function updateUser(formData: FormData): Promise<AdminResult> {
 export async function setUserPassword(formData: FormData): Promise<AdminResult> {
   const session = await requireCan("settings:write");
   const fail = (error: string): AdminResult => ({ ok: false, error });
+  const denied = backendAdminError(session.user.role);
+  if (denied) return fail(denied);
 
   const userId = str(formData, "userId");
   if (!userId) return fail("Missing user.");
@@ -215,6 +232,8 @@ export async function setUserPassword(formData: FormData): Promise<AdminResult> 
 export async function setUserActive(formData: FormData): Promise<AdminResult> {
   const session = await requireCan("settings:write");
   const fail = (error: string): AdminResult => ({ ok: false, error });
+  const denied = backendAdminError(session.user.role);
+  if (denied) return fail(denied);
 
   const userId = str(formData, "userId");
   if (!userId) return fail("Missing user.");

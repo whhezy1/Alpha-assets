@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/components/ui";
 
@@ -38,6 +39,18 @@ const TONE_STYLE: Record<ToastTone, string> = {
   error: "border-danger/30 text-danger",
 };
 
+/**
+ * Queue a toast to display after a navigation (e.g. a server action that
+ * ends in redirect()). The ToastProvider shows it on mount, then clears it.
+ */
+export function queuePendingToast(input: ToastInput): void {
+  try {
+    window.sessionStorage.setItem("itams-pending-toast", JSON.stringify(input));
+  } catch {
+    // storage unavailable — navigation itself is the success signal
+  }
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const counter = useRef(0);
@@ -50,6 +63,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setItems((prev) => prev.filter((t) => t.id !== id));
     }, 5000);
   }, []);
+
+  // Show (once) a toast queued before a redirect/navigation. Re-checks on
+  // every route change because the app shell (and this provider) persists
+  // across soft navigations, so a plain mount effect would never re-run.
+  const pathname = usePathname();
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem("itams-pending-toast");
+      if (!raw) return;
+      window.sessionStorage.removeItem("itams-pending-toast");
+      const parsed = JSON.parse(raw) as ToastInput;
+      if (parsed?.title) toast(parsed);
+    } catch {
+      // malformed storage — ignore
+    }
+  }, [pathname, toast]);
 
   const dismiss = useCallback((id: number) => {
     setItems((prev) => prev.filter((t) => t.id !== id));

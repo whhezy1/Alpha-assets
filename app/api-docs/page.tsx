@@ -72,6 +72,10 @@ export default async function ApiDocsPage() {
   // the sign-in page first and returned here (/?next=/api-docs) after login.
   if (!session) redirect("/?next=%2Fapi-docs");
 
+  // Safety: the backend (user administration + asset checker) is limited to
+  // Super Admin and Head of IT. IT Managers use the main web app only.
+  if (session.role.key === "manager") redirect("/dashboard");
+
   // Probe, stats, and editing data all fetch in parallel (one batch of
   // round-trips instead of three sequential phases).
   const [databaseOk, statsOrNull, managedResult] = await Promise.all([

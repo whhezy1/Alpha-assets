@@ -28,7 +28,7 @@ export async function GET() {
 
   if (database === "connected") {
     const session = await getSession().catch(() => null);
-    if (session) {
+    if (session && (session.role.key === "super_admin" || session.role.key === "head_of_it")) {
       try {
         body.counts = await getBackendStats();
       } catch {

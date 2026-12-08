@@ -24,7 +24,7 @@ import { createAsset } from "@/app/actions/assets";
 import { CATEGORY_KIND_LABEL, CURRENCIES } from "@/lib/constants";
 import { dateShort, money } from "@/lib/format";
 import { ImportAssetsModal } from "@/components/ImportAssetsModal";
-import { useToast } from "@/components/Toast";
+import { useToast, queuePendingToast } from "@/components/Toast";
 import {
   Badge,
   Field,
@@ -476,14 +476,21 @@ export default function AssetsClient({
             <form
               ref={formRef}
               action={async (fd) => {
+                const assetName = String(fd.get("name") ?? "") || undefined;
                 try {
                   await createAsset(fd);
-                  toast?.toast({
-                    title: "Asset created successfully",
-                    detail: String(fd.get("name") ?? "") || undefined,
-                  });
+                  toast?.toast({ title: "Asset created successfully", detail: assetName });
                   closeModal();
                 } catch (e) {
+                  // createAsset ends with redirect() to the new asset page —
+                  // that NEXT_REDIRECT "error" is success, not failure. Queue
+                  // the success toast for the destination page and rethrow
+                  // untouched so Next performs the navigation.
+                  const digest = (e as { digest?: unknown } | null)?.digest;
+                  if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+                    queuePendingToast({ title: "Asset created successfully", detail: assetName });
+                    throw e;
+                  }
                   toast?.toast({
                     title: "Could not register asset",
                     detail: e instanceof Error ? e.message : undefined,
