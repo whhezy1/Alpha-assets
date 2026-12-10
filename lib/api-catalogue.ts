@@ -188,6 +188,9 @@ export const SERVER_ACTIONS: ServerActionEntry[] = [
   // Intake
   { group: "Procurement Intake", name: "createPurchaseOrder", file: "app/actions/intake.ts", permission: "intake:write", description: "Raise a purchase order against a vendor with invoice reference and expected delivery." },
   { group: "Procurement Intake", name: "receiveStock", file: "app/actions/intake.ts", permission: "intake:write", description: "Receive PO quantities into stock, creating asset records in bulk." },
+  { group: "Procurement Intake", name: "createVendor", file: "app/actions/intake.ts", permission: "intake:write", description: "Create a vendor (name, contact, email, country) for use on purchase orders and repairs; duplicate names and emails are rejected." },
+  { group: "Procurement Intake", name: "updateVendor", file: "app/actions/intake.ts", permission: "intake:write", description: "Edit a vendor's details from the Procurement Intake page; changes are audit-logged." },
+  { group: "Procurement Intake", name: "deleteVendor", file: "app/actions/intake.ts", permission: "intake:write", description: "Delete a vendor only when it has no purchase orders or repair tickets linked." },
   // Custody
   { group: "Custody & Handover", name: "createHandover", file: "app/actions/custody.ts", permission: "custody:write", description: "Start an assignment, transfer or return between asset and custodian." },
   { group: "Custody & Handover", name: "signHandover", file: "app/actions/custody.ts", permission: "custody:sign", description: "Record the custodian's digital signature against a handover." },

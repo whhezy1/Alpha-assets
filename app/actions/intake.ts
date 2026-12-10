@@ -11,6 +11,140 @@ function str(fd: FormData, key: string): string | null {
   return v.trim();
 }
 
+export type VendorResult = { ok: true } | { ok: false; error: string };
+
+function readVendorFields(fd: FormData) {
+  return {
+    name: str(fd, "name"),
+    contact: str(fd, "contact"),
+    email: str(fd, "email")?.toLowerCase() ?? null,
+    country: str(fd, "country"),
+  };
+}
+
+async function validateVendorEmail(email: string, excludeVendorId?: string): Promise<string | null> {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "Enter a valid vendor email address.";
+  const existing = await prisma.vendor.findFirst({ where: { email } });
+  if (existing && existing.id !== excludeVendorId) {
+    return `Email ${email} is already used by vendor ${existing.name}.`;
+  }
+  return null;
+}
+
+export async function createVendor(formData: FormData): Promise<VendorResult> {
+  const session = await requireCan("intake:write");
+  const fail = (error: string): VendorResult => ({ ok: false, error });
+  const f = readVendorFields(formData);
+  if (!f.name) return fail("Vendor name is required.");
+  if (f.email) {
+    const emailError = await validateVendorEmail(f.email);
+    if (emailError) return fail(emailError);
+  }
+
+  const existingName = await prisma.vendor.findFirst({
+    where: { name: { equals: f.name, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (existingName) return fail(`A vendor named "${f.name}" already exists.`);
+
+  const created = await prisma.vendor.create({
+    data: {
+      name: f.name,
+      contact: f.contact,
+      email: f.email,
+      country: f.country,
+    },
+  });
+
+  await writeAudit({
+    entityType: "Vendor",
+    entityId: created.id,
+    action: "VENDOR_CREATED",
+    actorId: session.user.id,
+    actorName: session.user.name,
+    ip: await clientIp(),
+    after: { name: created.name, email: created.email, contact: created.contact, country: created.country },
+  });
+
+  revalidatePath("/intake");
+  return { ok: true };
+}
+
+export async function updateVendor(formData: FormData): Promise<VendorResult> {
+  const session = await requireCan("intake:write");
+  const fail = (error: string): VendorResult => ({ ok: false, error });
+  const id = str(formData, "id");
+  if (!id) return fail("Missing vendor.");
+  const existing = await prisma.vendor.findUnique({ where: { id } });
+  if (!existing) return fail("Vendor not found.");
+
+  const f = readVendorFields(formData);
+  if (!f.name) return fail("Vendor name is required.");
+  if (f.email) {
+    const emailError = await validateVendorEmail(f.email, id);
+    if (emailError) return fail(emailError);
+  }
+
+  const duplicateName = await prisma.vendor.findFirst({
+    where: { name: { equals: f.name, mode: "insensitive" }, NOT: { id } },
+    select: { id: true },
+  });
+  if (duplicateName) return fail(`A vendor named "${f.name}" already exists.`);
+
+  const updated = await prisma.vendor.update({
+    where: { id },
+    data: { name: f.name, contact: f.contact, email: f.email, country: f.country },
+  });
+
+  await writeAudit({
+    entityType: "Vendor",
+    entityId: id,
+    action: "VENDOR_UPDATED",
+    actorId: session.user.id,
+    actorName: session.user.name,
+    ip: await clientIp(),
+    before: { name: existing.name, email: existing.email, contact: existing.contact, country: existing.country },
+    after: { name: updated.name, email: updated.email, contact: updated.contact, country: updated.country },
+  });
+
+  revalidatePath("/intake");
+  return { ok: true };
+}
+
+export async function deleteVendor(formData: FormData): Promise<VendorResult> {
+  const session = await requireCan("intake:write");
+  const fail = (error: string): VendorResult => ({ ok: false, error });
+  const id = str(formData, "id");
+  if (!id) return fail("Missing vendor.");
+  const existing = await prisma.vendor.findUnique({ where: { id } });
+  if (!existing) return fail("Vendor not found.");
+
+  const [poCount, repairCount] = await Promise.all([
+    prisma.purchaseOrder.count({ where: { vendorId: id } }),
+    prisma.repairTicket.count({ where: { vendorId: id } }),
+  ]);
+  if (poCount > 0 || repairCount > 0) {
+    const parts = [];
+    if (poCount > 0) parts.push(`${poCount} purchase order${poCount === 1 ? "" : "s"}`);
+    if (repairCount > 0) parts.push(`${repairCount} repair ticket${repairCount === 1 ? "" : "s"}`);
+    return fail(`${existing.name} can't be deleted because it is linked to ${parts.join(" and ")}. Remove or reassign those records first.`);
+  }
+
+  await prisma.vendor.delete({ where: { id } });
+  await writeAudit({
+    entityType: "Vendor",
+    entityId: id,
+    action: "VENDOR_DELETED",
+    actorId: session.user.id,
+    actorName: session.user.name,
+    ip: await clientIp(),
+    before: { name: existing.name, email: existing.email, contact: existing.contact, country: existing.country },
+  });
+
+  revalidatePath("/intake");
+  return { ok: true };
+}
+
 export async function createPurchaseOrder(formData: FormData): Promise<void> {
   const session = await requireCan("intake:write");
   const vendorId = str(formData, "vendorId");

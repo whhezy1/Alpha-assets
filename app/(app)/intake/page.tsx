@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  PackagePlus,
   Truck,
   Wallet,
   Boxes,
-  ArrowRight,
   BadgeCheck,
   FileText,
   ClipboardList,
@@ -15,7 +13,7 @@ import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/guard";
 import { createPurchaseOrder, receiveStock } from "@/app/actions/intake";
 import { CURRENCIES } from "@/lib/constants";
-import { dateShort, dateTime, money, relative } from "@/lib/format";
+import { dateShort, money } from "@/lib/format";
 import { toNgn, ngn } from "@/lib/currency";
 import {
   Badge,
@@ -30,6 +28,7 @@ import {
   inputClass,
   selectClass,
 } from "@/components/ui";
+import { VendorManager, type VendorRow } from "@/components/VendorManager";
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +48,22 @@ export default async function IntakePage() {
       include: { category: true, site: true, purchaseOrder: { include: { vendor: true } } },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.vendor.findMany({ orderBy: { name: "asc" } }),
+    prisma.vendor.findMany({
+      orderBy: { name: "asc" },
+      include: { _count: { select: { purchaseOrders: true, repairs: true } } },
+    }),
     prisma.asset.count({ where: { status: "In Stock" } }),
   ]);
+
+  const vendorRows: VendorRow[] = vendors.map((v) => ({
+    id: v.id,
+    name: v.name,
+    contact: v.contact,
+    email: v.email,
+    country: v.country,
+    poCount: v._count.purchaseOrders,
+    repairCount: v._count.repairs,
+  }));
 
   const committed = orders.reduce((sum, po) => sum + toNgn(po.totalCost, po.currency), 0);
   const awaitingValue = ordered.reduce((sum, a) => sum + toNgn(a.acquisitionCost, a.currency), 0);
@@ -251,6 +263,19 @@ export default async function IntakePage() {
           </div>
         </Panel>
       </div>
+
+      {canWrite && (
+        <Panel className="mt-4">
+          <SectionTitle
+            title="Vendors"
+            hint="Create, edit, and remove vendors used on purchase orders and repairs"
+            action={<Badge tone="neutral">{vendorRows.length} on file</Badge>}
+          />
+          <div className="p-4">
+            <VendorManager vendors={vendorRows} />
+          </div>
+        </Panel>
+      )}
 
       <Panel className="mt-4">
         <SectionTitle title="Intake controls" hint="Why the gate exists" />
