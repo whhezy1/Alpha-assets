@@ -27,7 +27,6 @@ import {
   Field,
   PageHeader,
   Panel,
-  SectionTitle,
   btn,
   cn,
   inputClass,
@@ -178,7 +177,7 @@ export function CustodyClient({
       <PageHeader
         eyebrow="Chain of custody"
         title="Custody & Digital Handover"
-        description="Every transfer is signed by the receiving custodian, timestamped in UTC, and written to the immutable audit trail."
+        description="Every transfer carries a digital signature, is timestamped in UTC, and is written to the audit trail."
         actions={
           <>
             {canWrite && (
@@ -197,7 +196,16 @@ export function CustodyClient({
         {[
           { label: "Pending signatures", value: pending.length, tone: "warning" as const, icon: Clock },
           { label: "Active custody", value: active.length, tone: "brand" as const, icon: UserRound },
-          { label: "Awaiting my signature", value: myPending.length, tone: myPending.length ? ("danger" as const) : ("neutral" as const), icon: PenLine },
+          ...(canSign
+            ? [
+                {
+                  label: "Awaiting my signature",
+                  value: myPending.length,
+                  tone: myPending.length ? ("danger" as const) : ("neutral" as const),
+                  icon: PenLine,
+                },
+              ]
+            : []),
           { label: "Signed records", value: returns.length, tone: "info" as const, icon: CheckCircle2 },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-surface-raised/50 px-3 py-2.5">
@@ -246,6 +254,12 @@ export function CustodyClient({
         </div>
 
         {tab === "pending" && (
+          <>
+            {!canSign && pending.length > 0 && (
+              <p className="border-b border-line bg-surface-raised/50 px-4 py-2 text-[11px] text-muted">
+                Signing is completed by the Head of IT or Super Admin. You can still raise new handovers.
+              </p>
+            )}
           <div className="divide-y divide-line">
             {pending.map((row) => {
               const mine = row.toId === currentUserId;
@@ -291,6 +305,7 @@ export function CustodyClient({
               </div>
             )}
           </div>
+          </>
         )}
 
         {tab === "active" && (

@@ -101,9 +101,13 @@ export const ROLES: RoleDefinition[] = [
     key: "manager",
     label: "IT Manager",
     short: "IT Manager",
-    description: "Runs the asset estate day-to-day: registry, procurement, custody, audits, repairs, licences, reporting — and raises disposal requests for Head of IT approval.",
+    description: "Runs the asset estate day-to-day: registry, procurement, custody, audits, repairs, licences, reporting — raises handovers for custodian signature and disposal requests for Head of IT approval.",
     scope: "global",
-    permissions: LEADERSHIP_PERMISSIONS.filter((p) => p !== "disposal:approve:it"),
+    // IT Managers raise and return custody but never sign handovers; signing is
+    // reserved for the Head of IT and Super Admin.
+    permissions: LEADERSHIP_PERMISSIONS.filter(
+      (p) => p !== "disposal:approve:it" && p !== "custody:sign",
+    ),
     seedName: "IT Manager",
     seedTitle: "IT Manager — full console",
   },
