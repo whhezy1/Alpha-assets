@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowUpRight,
   CheckCircle2,
   Pencil,
   Search,
@@ -256,12 +254,9 @@ export function AssetManager({
               {visible.map((asset) => (
                 <tr key={asset.id} className="transition hover:bg-surface-raised/50">
                   <td className="px-4 py-2.5">
-                    <Link
-                      href={`/assets/${asset.id}`}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-foreground underline-offset-2 hover:text-accent hover:underline"
-                    >
-                      {asset.tag} <ArrowUpRight className="h-3 w-3 text-muted-2" />
-                    </Link>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-foreground">
+                      {asset.tag}
+                    </span>
                   </td>
                   <td className="px-4 py-2.5">
                     <span className="block font-medium text-foreground">{asset.name}</span>
@@ -474,10 +469,7 @@ export function AssetManager({
                 </Field>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                <Link href={`/assets/${editing.id}`} className="inline-flex items-center gap-1 text-[11px] font-medium text-accent underline-offset-2 hover:underline">
-                  Open lifecycle &amp; status in Asset Registry <ArrowUpRight className="h-3 w-3" />
-                </Link>
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => setEditing(null)} className={btn.secondary}>Cancel</button>
                   <button type="submit" disabled={pending} className={btn.primary}>

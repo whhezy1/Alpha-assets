@@ -1,12 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Activity,
-  ArrowRight,
   Database,
   FileJson,
   KeyRound,
-  Search,
   Server,
   ShieldCheck,
 } from "lucide-react";
@@ -177,21 +174,7 @@ export default async function ApiDocsPage() {
       <div className="relative mx-auto max-w-6xl px-5 py-8 lg:px-8 lg:py-10">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Logo href="/" />
-          <div className="flex items-center gap-2">
-            <Link href="/track" className={btn.ghost}>
-              <Search /> Track asset
-            </Link>
-            {session ? (
-              <Link href="/dashboard" className={btn.primary}>
-                Dashboard <ArrowRight />
-              </Link>
-            ) : (
-              <Link href="/" className={btn.primary}>
-                Sign in <ArrowRight />
-              </Link>
-            )}
-          </div>
+          <Logo plain />
         </div>
 
         {/* Hero */}
@@ -384,7 +367,7 @@ export default async function ApiDocsPage() {
               <li>Fix the email or title, save — duplicate emails are rejected.</li>
               <li>For passwords, use <strong className="text-foreground">Reset password</strong> on the row: type the new password twice (min. 8 characters). The current password is never displayed.</li>
               <li>To lock an account without losing history, use <strong className="text-foreground">Deactivate</strong> — sign-in stops immediately; <strong className="text-foreground">Reactivate</strong> restores it. You can&apos;t deactivate or demote yourself, or the last active leadership account.</li>
-              <li>Verify any change in the <Link href="/audit-log" className="font-medium text-accent underline-offset-2 hover:underline">Audit Trail</Link>.</li>
+              <li>Verify any change in the <strong className="text-foreground">Audit Trail</strong>.</li>
             </ol>
           </details>
           <ToastProvider>
@@ -445,7 +428,7 @@ export default async function ApiDocsPage() {
               <li>Search by tag or serial (or switch on <strong className="text-foreground">Needs attention only</strong>) and open <strong className="text-foreground">Edit</strong>.</li>
               <li>Correct the field — name, serial, MAC, IMEI, model, site, custodian, dates, cost… The <strong className="text-foreground">tag is locked</strong> because it&apos;s printed on the QR label; <strong className="text-foreground">status</strong> stays in the main web profile where lifecycle guards live.</li>
               <li>Save. Duplicate serials, malformed MACs and inverted dates are rejected with an explanation naming the conflicting record.</li>
-              <li>Confirm the fix in the <Link href="/assets" className="font-medium text-accent underline-offset-2 hover:underline">Asset Registry</Link> or search the corrected serial on the <Link href="/track" className="font-medium text-accent underline-offset-2 hover:underline">public tracker</Link>.</li>
+              <li>Confirm the fix in the <strong className="text-foreground">Asset Registry</strong> on the main web.</li>
             </ol>
           </details>
           <ToastProvider>
@@ -590,9 +573,6 @@ export default async function ApiDocsPage() {
             <a href="/api/openapi.json" target="_blank" rel="noreferrer" className={cn(btn.secondary, "h-8 px-2.5 text-[11px]")}>
               <FileJson /> OpenAPI spec
             </a>
-            <Link href="/" className={cn(btn.secondary, "h-8 px-2.5 text-[11px]")}>
-              Open ITAMS <ArrowRight />
-            </Link>
           </div>
         </footer>
       </div>
