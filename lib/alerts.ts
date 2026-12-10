@@ -89,6 +89,17 @@ export type AlertViewer = { role: RoleKey; userId: string };
 const ALL_ROLES: RoleKey[] = ["super_admin", "head_of_it", "manager"];
 const DAY = 86400000;
 
+/**
+ * Audit actions whose home is a module page rather than the asset profile.
+ * Custody rows carry an assetId, but sending readers into the asset record
+ * hides the handover context — they belong on the Custody & Handover page.
+ */
+const ACTION_HREFS: Record<string, string> = {
+  HANDOVER_CREATED: "/custody",
+  CUSTODY_SIGNED: "/custody",
+  RETURNED: "/custody",
+};
+
 export const ALERT_GROUPS = [
   "Approvals",
   "Warranty & renewals",
@@ -476,7 +487,7 @@ export function buildAlerts(input: AlertsInput, viewer: AlertViewer): AlertItem[
       icon: mapped.icon,
       title: mapped.title,
       detail: detailParts.length ? detailParts.join(" · ").replaceAll("In Stock", "Available") : `${log.entityType} · by ${log.actorName}`,
-      href: log.assetId ? `/assets/${log.assetId}` : mapped.href,
+      href: ACTION_HREFS[log.action] ?? (log.assetId ? `/assets/${log.assetId}` : mapped.href),
       roles: ALL_ROLES,
       actionableBy: ALL_ROLES,
       ...base,
@@ -684,9 +695,11 @@ export function buildActivityFeed(
       id: `log:${log.id}`,
       title,
       detail: detailParts.join(" · ").replaceAll("In Stock", "Available"),
-      href: log.assetId
-        ? `/assets/${log.assetId}`
-        : (ACTIVITY_HREFS[log.entityType] ?? "/audit-log"),
+      href:
+        ACTION_HREFS[log.action] ??
+        (log.assetId
+          ? `/assets/${log.assetId}`
+          : (ACTIVITY_HREFS[log.entityType] ?? "/audit-log")),
       icon: mapped?.icon ?? "activity",
       tone: mapped?.tone ?? "neutral",
       timestamp: log.createdAt,

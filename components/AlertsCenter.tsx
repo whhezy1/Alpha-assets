@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -66,14 +66,83 @@ const SEVERITY_STYLE: Record<AlertSeverity, { chip: string; iconWrap: string; la
 
 type Filter = "all" | "critical" | "mine" | string;
 
+const READ_STORAGE_PREFIX = "itams.alerts.read.";
+const READ_LIMIT = 500;
+const READ_EVENT = "itams:alerts-read";
+
+function storageKey(userId: string) {
+  return `${READ_STORAGE_PREFIX}${userId}`;
+}
+
+/** Include sortAt so aggregate alerts (fixed ids) re-flag when they change. */
+function readKey(alert: AlertItem) {
+  return `${alert.id}|${alert.sortAt}`;
+}
+
+function readRaw(userId: string): string {
+  try {
+    return window.localStorage.getItem(storageKey(userId)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function parseKeys(raw: string): Set<string> {
+  if (!raw) return new Set();
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return new Set(
+      Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function markReadAlert(userId: string, alert: AlertItem) {
+  try {
+    const keys = parseKeys(readRaw(userId));
+    const key = readKey(alert);
+    if (keys.has(key)) return;
+    keys.add(key);
+    window.localStorage.setItem(storageKey(userId), JSON.stringify([...keys].slice(-READ_LIMIT)));
+    // Read state is an external store; notify useSyncExternalStore listeners.
+    window.dispatchEvent(new Event(READ_EVENT));
+  } catch {
+    // Storage can be unavailable (private mode); the dot still clears this render.
+  }
+}
+
+function subscribeReadState(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(READ_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(READ_EVENT, callback);
+  };
+}
+
+/** Read marks live in localStorage so no schema or migration is needed. */
+function useReadKeys(userId: string): Set<string> {
+  const raw = useSyncExternalStore(
+    subscribeReadState,
+    useCallback(() => readRaw(userId), [userId]),
+    () => "",
+  );
+  return useMemo(() => parseKeys(raw), [raw]);
+}
+
 export function AlertsCenter({
   alerts,
   currentRole,
+  userId,
 }: {
   alerts: AlertItem[];
   currentRole: string;
+  userId: string;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const readKeys = useReadKeys(userId);
 
   const counts = useMemo(() => {
     const bySeverity: Record<AlertSeverity, number> = { critical: 0, warning: 0, info: 0 };
@@ -168,10 +237,12 @@ export function AlertsCenter({
                 {items.map((alert) => {
                   const Icon = ICONS[alert.icon] ?? AlertTriangle;
                   const actionable = alert.actionableBy.includes(currentRole as never);
+                  const unread = !readKeys.has(readKey(alert));
                   return (
                     <li key={alert.id}>
                       <Link
                         href={alert.href}
+                        onClick={() => markReadAlert(userId, alert)}
                         className="flex items-start gap-3 px-3.5 py-2.5 transition hover:bg-surface-raised/70"
                       >
                         <span
@@ -194,13 +265,22 @@ export function AlertsCenter({
                           <span className="block truncate text-[11px] text-muted">{alert.detail}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
-                          <span
-                            className={cn(
-                              "rounded border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide",
-                              SEVERITY_STYLE[alert.severity].chip,
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "rounded border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide",
+                                SEVERITY_STYLE[alert.severity].chip,
+                              )}
+                            >
+                              {SEVERITY_STYLE[alert.severity].label}
+                            </span>
+                            {unread && (
+                              <span
+                                className="h-2 w-2 rounded-full bg-accent ring-2 ring-accent/20"
+                                title="Unread alert"
+                                aria-label="Unread alert"
+                              />
                             )}
-                          >
-                            {SEVERITY_STYLE[alert.severity].label}
                           </span>
                           {alert.daysUntil !== null ? (
                             <span className="font-mono text-[10px] text-muted-2">

@@ -301,7 +301,7 @@ export default async function DashboardPage() {
               </Badge>
             }
           />
-          <AlertsCenter alerts={alerts} currentRole={session.role.key} />
+          <AlertsCenter alerts={alerts} currentRole={session.role.key} userId={session.user.id} />
         </Panel>
       </section>
 
